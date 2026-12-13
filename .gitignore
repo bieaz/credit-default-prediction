@@ -18,3 +18,6 @@ metastore_db/
 derby.log
 
 !**/.gitkeep
+
+# Local Git worktrees
+.worktrees/
