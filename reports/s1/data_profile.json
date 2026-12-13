@@ -1,0 +1,163 @@
+{
+  "schema": {
+    "columns": [
+      {
+        "name": "row_id",
+        "nullable": true,
+        "type": "int"
+      },
+      {
+        "name": "SeriousDlqin2yrs",
+        "nullable": true,
+        "type": "int"
+      },
+      {
+        "name": "RevolvingUtilizationOfUnsecuredLines",
+        "nullable": true,
+        "type": "double"
+      },
+      {
+        "name": "age",
+        "nullable": true,
+        "type": "int"
+      },
+      {
+        "name": "NumberOfTime30-59DaysPastDueNotWorse",
+        "nullable": true,
+        "type": "int"
+      },
+      {
+        "name": "DebtRatio",
+        "nullable": true,
+        "type": "double"
+      },
+      {
+        "name": "MonthlyIncome",
+        "nullable": true,
+        "type": "double"
+      },
+      {
+        "name": "NumberOfOpenCreditLinesAndLoans",
+        "nullable": true,
+        "type": "int"
+      },
+      {
+        "name": "NumberOfTimes90DaysLate",
+        "nullable": true,
+        "type": "int"
+      },
+      {
+        "name": "NumberRealEstateLoansOrLines",
+        "nullable": true,
+        "type": "int"
+      },
+      {
+        "name": "NumberOfTime60-89DaysPastDueNotWorse",
+        "nullable": true,
+        "type": "int"
+      },
+      {
+        "name": "NumberOfDependents",
+        "nullable": true,
+        "type": "int"
+      }
+    ],
+    "feature_columns": [
+      "RevolvingUtilizationOfUnsecuredLines",
+      "age",
+      "NumberOfTime30-59DaysPastDueNotWorse",
+      "DebtRatio",
+      "MonthlyIncome",
+      "NumberOfOpenCreditLinesAndLoans",
+      "NumberOfTimes90DaysLate",
+      "NumberRealEstateLoansOrLines",
+      "NumberOfTime60-89DaysPastDueNotWorse",
+      "NumberOfDependents"
+    ],
+    "id_column": "row_id",
+    "label_column": "SeriousDlqin2yrs"
+  },
+  "split": {
+    "config": {
+      "seed": 42,
+      "test_ratio": 0.15,
+      "train_ratio": 0.7,
+      "validation_ratio": 0.15
+    },
+    "partitions": {
+      "test": {
+        "positive_count": 1513,
+        "positive_rate": 0.0675145,
+        "row_count": 22410
+      },
+      "train": {
+        "positive_count": 6994,
+        "positive_rate": 0.06658416,
+        "row_count": 105040
+      },
+      "validation": {
+        "positive_count": 1519,
+        "positive_rate": 0.06736142,
+        "row_count": 22550
+      }
+    }
+  },
+  "testing": {
+    "label_absent_by_design": true,
+    "quality": {
+      "age_out_of_range_count": 3,
+      "distinct_row_id_count": 101503,
+      "duplicate_row_count": 328,
+      "invalid_label_count": 0,
+      "label_counts": {},
+      "negative_revolving_utilization_count": 0,
+      "nonpositive_monthly_income_count": 1020,
+      "null_counts": {
+        "DebtRatio": 0,
+        "MonthlyIncome": 20103,
+        "NumberOfDependents": 2626,
+        "NumberOfOpenCreditLinesAndLoans": 0,
+        "NumberOfTime30-59DaysPastDueNotWorse": 0,
+        "NumberOfTime60-89DaysPastDueNotWorse": 0,
+        "NumberOfTimes90DaysLate": 0,
+        "NumberRealEstateLoansOrLines": 0,
+        "RevolvingUtilizationOfUnsecuredLines": 0,
+        "SeriousDlqin2yrs": 101503,
+        "age": 0,
+        "row_id": 0
+      },
+      "row_count": 101503,
+      "special_past_due_code_count": 214
+    }
+  },
+  "training": {
+    "quality": {
+      "age_out_of_range_count": 14,
+      "distinct_row_id_count": 150000,
+      "duplicate_row_count": 609,
+      "invalid_label_count": 0,
+      "label_counts": {
+        "0": 139974,
+        "1": 10026
+      },
+      "negative_revolving_utilization_count": 0,
+      "nonpositive_monthly_income_count": 1634,
+      "null_counts": {
+        "DebtRatio": 0,
+        "MonthlyIncome": 29731,
+        "NumberOfDependents": 3924,
+        "NumberOfOpenCreditLinesAndLoans": 0,
+        "NumberOfTime30-59DaysPastDueNotWorse": 0,
+        "NumberOfTime60-89DaysPastDueNotWorse": 0,
+        "NumberOfTimes90DaysLate": 0,
+        "NumberRealEstateLoansOrLines": 0,
+        "RevolvingUtilizationOfUnsecuredLines": 0,
+        "SeriousDlqin2yrs": 0,
+        "age": 0,
+        "row_id": 0
+      },
+      "row_count": 150000,
+      "special_past_due_code_count": 269
+    }
+  }
+}

@@ -6,11 +6,15 @@
 
 - 项目：基于 Spark 的信用卡违约风险预测与实时推理系统
 - 当前阶段：S1 数据与 Schema
-- 阶段状态：进行中
+- 阶段状态：待验收
 - 最后更新：2026-12-13
 - 当前开发模式：分阶段开发；一个阶段只维护一篇开发日志
 - 技术方案：模块化批流一体方案 B
-- Git 仓库：`main` 分支；S0 基线提交为 `0ef002a`（`s0收官`）；S1 规划文档尚未提交
+- Git 当前分支：`s1-data-schema`
+- S1 工作树：`.worktrees/s1-data-schema`
+- S0 基线提交：`0ef002a`
+- S1 业务实现提交：`df8c0c2` 至 `3c64490`
+- 分支尚未合并或推送，等待用户 S1 验收
 
 ## 状态取值
 
@@ -35,101 +39,136 @@
 
 - [x] S0 项目基线与环境；
 - [x] S0 用户验收（2026-12-13）；
-- [x] S0 基线提交 `0ef002a`；
-- [x] S1 实施计划已建立：`docs/superpowers/plans/2026-12-13-S1-data-schema.md`；
-- [x] S1 唯一开发日志已建立：`docs/dev-log/2026-12-13-S1-data-schema.md`；
-- [x] 真实训练集和测试集已只读核验；
-- [x] 原始 CSV 首列无表头、`cs-test.csv` 标签全空、重复业务行和缺失值已记录；
-- [x] 本地 Spark 裸路径被解释为 HDFS 的实际问题已定位，计划使用 `file://` URI；
-- [x] S0 的 `requirements.lock.txt` 和环境基线仍可作为 S1 起点。
+- [x] S1 实施计划和唯一开发日志；
+- [x] 显式 12 字段 Schema；
+- [x] 显式 Schema CSV 读取器；
+- [x] 空字段与字面量 `NA` 的 NULL 处理；
+- [x] YAML/.env/环境变量配置加载与 `file://`/HDFS 路径抽象；
+- [x] 只读数据质量画像；
+- [x] `xxhash64(row_id, seed)` 稳定 70/15/15 划分；
+- [x] 真实数据集成测试；
+- [x] 真实数据画像 JSON；
+- [x] 数据来源、字段字典和 S4 回放契约说明；
+- [x] 完整 Python、Shell 和差异格式验证。
 
 ## 未完成
 
-- [ ] S1 显式 Schema 和 CSV 读取器；
-- [ ] 本地/YARN 配置加载与路径抽象；
-- [ ] 数据质量画像；
-- [ ] 训练/验证/测试划分与防泄漏检查；
-- [ ] 第一批 pytest 测试；
-- [ ] 真实数据画像 JSON 和数据字典；
-- [ ] S1 用户验收；
-- [ ] S2 及后续阶段事项仍按 `docs/BACKLOG.md` 推进。
+- [ ] 用户确认 S1 验收；
+- [ ] S1 分支合并或后续 Git 集成决定；
+- [ ] S2 清洗与 EDA；
+- [ ] S3 建模及后续阶段。
 
 ## 当前有效接口
 
-当前尚无已实现的 S1 业务代码接口。计划接口为：
+Schema 与读取：
 
-- `src/credit_default/schemas.py`：显式原始 CSV Schema；
-- `src/credit_default/config.py`：`AppConfig`、`SplitConfig`、`load_config(...)`；
-- `src/credit_default/data.py`：`read_raw_csv(...)`；
-- `src/credit_default/quality.py`：`profile_dataframe(...)`；
-- `src/credit_default/splitting.py`：稳定哈希划分；
-- `src/credit_default/reporting.py`：S1 画像报告。
+- `credit_default.schemas.RAW_CSV_SCHEMA`
+- `credit_default.schemas.RAW_COLUMNS`
+- `credit_default.schemas.FEATURE_COLUMNS`
+- `credit_default.schemas.ID_COLUMN`
+- `credit_default.schemas.LABEL_COLUMN`
+- `credit_default.data.read_raw_csv(spark, path, *, require_label)`
 
-已确认的资源接口：
+配置：
 
-- 原始训练集：`data/raw/give-me-some-credit/cs-training.csv`；
-- 原始测试集：`data/raw/give-me-some-credit/cs-test.csv`；
-- HDFS 训练集：`hdfs://localhost:9000/data/give-me-some-credit/raw/cs-training.csv`；
-- 清洗后 Parquet 计划路径：`data/cleaned/applications/`；
-- 主标签：`SeriousDlqin2yrs`；
-- 本地资源路径应使用 `file://` URI，避免被当前默认 HDFS 文件系统误解释；
-- `cs-test.csv` 标签全空，只用于后续模拟无标签流。
+- `credit_default.config.AppConfig`
+- `credit_default.config.SplitConfig`
+- `credit_default.config.load_config(env_file=None, config_path=None, environ=None)`
+- 显式 `environ={}` 不读取项目 `.env`；
+- 本地相对路径解析为绝对 `file://` URI，显式 `hdfs://` 原样保留。
 
-## 当前关键路径
+画像与划分：
 
-- 原始数据：训练集 150000 行、测试集 101503 行，均已就位；
-- 训练标签：0 为 139974 行，1 为 10026 行；
-- 测试标签：101503 行全部为空；
-- 清洗后数据：等待 S2 生成；
-- 模型目录：尚未生成模型；
-- MySQL：服务 active，`127.0.0.1:3306` 正在监听；业务库和业务表尚未创建；
-- Kafka：broker 正在监听 `9092`，topic 列表为空；topic 将在 S4 创建；
+- `credit_default.quality.DataQualityReport`
+- `credit_default.quality.profile_dataframe(df)`
+- `credit_default.splitting.SplitFrames`
+- `credit_default.splitting.assign_dataset_split(df, split)`
+- `credit_default.splitting.split_dataframe(df, split)`
+- 固定 `seed=42`、`xxhash64(row_id, seed)`、10000 桶、70/15/15。
+
+报告：
+
+- `credit_default.reporting.build_s1_report(train_df, test_df, split_config)`
+- `credit_default.reporting.write_s1_report(report, output_path)`
+- `jobs/s1_profile_data.py`
+- `scripts/run_s1_profile.sh [config.yaml] [output.json]`
+
+## 当前数据状态
+
+- 原始训练集：150000 行，SHA-256 `1bd46da486a5708c58c7b01a034fae2a13b327f6f7b62ea7ba4fe3b5824b24ac`；
+- 原始测试集：101503 行，SHA-256 `bab363a2a807218d32a51f5fc9668b8be7977795065edd386abc8546abaa5b78`；
+- 训练标签：0=139974，1=10026；
+- 测试标签：101503 行全部为空，`label_absent_by_design=true`；
+- 训练重复业务行额外副本：609；测试：328；
+- 训练 `MonthlyIncome` 空值：29731；测试：20103；
+- 训练 `NumberOfDependents` 空值：3924；测试：2626；
+- 训练特殊逾期编码 96/98 行：269；测试：214；
+- 训练内部划分：train 105040、validation 22550、test 22410；
+- 内部 test 是训练集 holdout，不是 `cs-test.csv`；
+- 真实画像报告：`reports/s1/data_profile.json`，SHA-256 `35f8afde87ef91ee33bae29517733fdf849fee90624d138605723c6c928b81aa`；
+- 数据说明：`docs/data/credit-default-data.md`。
+
+## 当前路径
+
+- 本地训练集：`file:///home/bieaz/credit-default-prediction/data/raw/give-me-some-credit/cs-training.csv`
+- 本地测试集：`file:///home/bieaz/credit-default-prediction/data/raw/give-me-some-credit/cs-test.csv`
+- HDFS 训练集：`hdfs://localhost:9000/data/give-me-some-credit/raw/cs-training.csv`
+- HDFS 测试集：`hdfs://localhost:9000/data/give-me-some-credit/raw/cs-test.csv`
+- 清洗后 Parquet：`data/cleaned/applications/`，S1 未生成；
+- 模型目录：尚未生成；
+- Kafka topic：尚未创建，计划在 S4；
+- MySQL 业务表和 JDBC：尚未创建/验证，计划在 S2/S3/S5。
+
+## 环境状态
+
 - Spark：3.5.1，Scala 2.12.18，PySpark 3.5.1；
-- Hadoop/YARN：Hadoop 3.4.3，单节点 `RUNNING`；
+- Hadoop/YARN：Hadoop 3.4.3，单节点；
 - Java：OpenJDK 11.0.31；
-- Python：项目 `.venv` 为 3.11.18；系统 Python 为 3.13.7，仅作为系统工具解释器；
-- Python 依赖：PySpark 3.5.1、pandas 2.2.3、NumPy 1.26.4、PyArrow 15.0.2、pytest 8.3.5；S0 锁定快照见 `requirements.lock.txt`。
+- Python：项目 `.venv` 为 3.11.18；
+- 新增依赖：PyYAML 6.0.2，已写入 `requirements.txt` 和 `requirements.lock.txt`；
+- 集群启动方式：用户手动执行 `bash scripts/cluster.sh start`，不要求 systemd 开机自启；
+- 本次验收时 HDFS、YARN、ZooKeeper、Kafka、MySQL 五项健康检查全部 OK。
+
+## 验证证据
+
+- 完整 Python 测试：`.venv/bin/python -m pytest -q` → `22 passed in 23.42s`；
+- 真实数据集成测试：`1 passed`；
+- 真实画像生成：`bash scripts/run_s1_profile.sh configs/local.yaml reports/s1/data_profile.json` → 退出码 0；
+- 集群健康：`bash scripts/cluster.sh status` → 五项 OK；
+- S0 Shell 测试：`bash tests/test_cluster_script.sh` → `[PASS] cluster.sh 帮助与整体状态检查通过`；
+- `git diff --check` → 无输出，退出码 0。
 
 ## 当前风险与决策点
 
-- S1 计划尚未经用户审阅，不能直接开始业务代码实现；
-- 本地 Spark 裸路径会按 HDFS 解释，必须使用 `file://` URI；
-- 原始 CSV 首列表头为空，显式 Schema 必须命名为 `row_id`；
-- `cs-test.csv` 标签全部为空，不能直接用于有监督评估；
-- 训练集存在重复业务行、缺失收入/家属数和 96/98 特殊编码，清洗策略留给 S2；
-- `requirements.lock.txt` 仍是 S0 快照，增加 PyYAML 后需更新并验证；
-- 完整 ML Pipeline 仍需在 S3 验证；
-- Kafka 3.2.1 与 Spark 3.5.1 的 connector 兼容性需在 S4 验证；
-- MySQL JDBC 驱动和账号权限需在 S2 写入前验证；
-- HDFS 测试集尚未上传，是否上传由 S4 回放方案决定。
-
-## 问题提出规则
-
-- 不预生成学习题；
-- 只有实际开发中出现选择、异常、失败或验证问题时才提问；
-- 每次只提出当前最需要解决的问题；
-- 问题与结论记录在当前阶段开发日志中。
+- S1 尚未通过用户验收，不能进入 S2；
+- 字面量 `NA` 现在是 NULL，但其他非法值仍会由 `FAILFAST` 拒绝；
+- 96/98 特殊编码只统计，映射和清洗规则留给 S2；
+- 重复业务行不删除，去留策略留给 S2；
+- HDFS 真实文件尚未上传，S4 回放前必须验证；
+- Kafka connector、MySQL JDBC 和模型 Pipeline 兼容性分别在 S4、S2/S5、S3 验证；
+- `.env` 只用于本地运行，不提交真实密码。
 
 ## 当前阻塞项
 
 - S1 无技术阻塞；
-- S1 计划等待用户审阅和确认执行方式；
-- `cluster.sh` 的 MySQL `stop/start` 仍需要用户在交互终端提供 sudo 密码。
+- 阶段等待用户复核并确认验收；
+- `cluster.sh` 的 MySQL `stop/start` 仍可能需要用户在交互终端提供 sudo 密码。
 
 ## 下一步动作
 
-1. 用户审阅 S1 计划；
-2. 确认执行方式后，按计划先写失败测试；
-3. 完成 S1 代码、真实画像报告、数据字典和阶段日志；
-4. S1 用户验收通过后，才进入 S2。
+1. 用户复核 S1 数据字典、画像 JSON、接口和测试证据；
+2. 用户明确确认 S1 验收；
+3. 验收后再决定 S1 分支集成方式；
+4. 进入 S2 清洗与 EDA，不在本阶段提前实现 S2 内容。
 
 ## 相关文档
 
 - 总体设计：`docs/superpowers/specs/2026-12-12-credit-default-spark-framework-design.md`
 - 总路线图：`docs/superpowers/plans/2026-12-12-credit-default-master-roadmap.md`
-- S0 计划：`docs/superpowers/plans/2026-12-12-S0-foundation.md`
-- S0 阶段日志：`docs/dev-log/2026-12-12-S0-foundation.md`
 - S1 计划：`docs/superpowers/plans/2026-12-13-S1-data-schema.md`
 - S1 阶段日志：`docs/dev-log/2026-12-13-S1-data-schema.md`
+- 数据说明：`docs/data/credit-default-data.md`
+- 画像报告：`reports/s1/data_profile.json`
+- 待做清单：`docs/BACKLOG.md`
 - 问题规则：`docs/learning/questions/README.md`
 - 关键工程决策记录：`docs/learning/report.md`
