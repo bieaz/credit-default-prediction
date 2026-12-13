@@ -258,10 +258,13 @@ Spark 和 Kafka 的精确版本需在实际开发前通过环境检查确认，�
 credit-default-prediction/
 ├── README.md
 ├── configs/
-│   └── app.env.example
+│   ├── README.md
+│   ├── local.yaml
+│   └── yarn.yaml
 ├── data/
 │   ├── raw/
-│   ├── processed/
+│   ├── cleaned/
+│   │   └── applications/
 │   ├── replay/
 │   └── checkpoints/
 ├── models/
@@ -288,6 +291,7 @@ credit-default-prediction/
 ├── dashboard/
 │   └── app.py
 ├── scripts/
+│   ├── check_env.sh
 │   ├── build_pyfiles.sh
 │   ├── init_mysql.sh
 │   ├── run_batch.sh
@@ -1119,10 +1123,10 @@ scripts/build_pyfiles.sh
 1. 项目按 S0—S8 九个阶段推进；
 2. 一个阶段可以跨多个会话，但一个会话只推进一个阶段；
 3. 阶段未通过验收，不进入下一阶段；
-4. 新会话先读取 `docs/PROJECT_STATE.md`、最近开发日志、当前阶段计划和对应学习问题；
-5. 每次会话新增一篇开发日志；
-6. 开发日志只追加、不覆盖；
-7. 会话结束时同步更新 `docs/dev-log/INDEX.md` 和 `docs/PROJECT_STATE.md`；
+4. 新会话先读取 `docs/PROJECT_STATE.md`、当前阶段唯一开发日志和当前阶段计划；
+5. 每个阶段只维护一篇开发日志；
+6. 同一阶段跨会话或多次修改时，直接修订同一篇日志；
+7. 每次工作结束同步更新 `docs/dev-log/INDEX.md` 和 `docs/PROJECT_STATE.md`；
 8. 接口变化必须记录修改前、修改后、影响模块、兼容性处理和验证方式；
 9. 每次阶段验收必须保存命令输出或可检查证据；
 10. 开发日志中的 AI 辅助记录作为最终 AI 使用声明素材。
@@ -1137,7 +1141,7 @@ docs/
 │   ├── README.md
 │   ├── INDEX.md
 │   ├── TEMPLATE.md
-│   └── YYYY-MM-DD-SX-topic.md
+│   └── YYYY-MM-DD-SX-stage.md
 ├── learning/
 │   ├── README.md
 │   ├── questions/
@@ -1150,8 +1154,8 @@ docs/
 职责：
 
 - `PROJECT_STATE.md`：当前阶段、当前接口、阻塞项和下一步，是唯一当前状态来源；
-- `dev-log/`：保存每次会话的历史，采用只追加方式；
-- `learning/questions/`：按阶段保存引导思考的问题；
+- `dev-log/`：每个阶段保存一篇连续开发日志，阶段内允许修订；
+- `learning/questions/`：只记录开发过程中真实出现的问题，不预生成题库；
 - `learning/notes/`：保存本人理解和复盘；
 - `superpowers/specs/`：保存经确认的总体设计；
 - `superpowers/plans/`：保存总路线图和当前阶段详细计划。
@@ -1184,7 +1188,7 @@ docs/
 
 ### 18.5 学习机制
 
-每个阶段开始前，从 `docs/learning/questions/SX-*.md` 中选择 1—3 个问题先讨论。阶段结束后，应能够用自己的话解释：
+不提前生成问题清单。开发过程中出现真实选择、异常、失败或验证问题时，每次只提出一个最关键的问题。阶段结束后，应能够用自己的话解释：
 
 - 本阶段解决什么问题；
 - 输入和输出是什么；
@@ -1195,4 +1199,18 @@ docs/
 ### 18.6 项目级协作约定
 
 根目录 `AGENTS.md` 保存后续会话必须遵守的开发协作规则，确保不同会话能够按照同一流程恢复上下文、限制阶段范围并更新日志。
+
+### 18.7 本地集群启动与运行基线
+
+S0 增加 `scripts/cluster.sh`，作为本机单节点环境的统一运维入口：
+
+- `start`：按 HDFS、YARN、ZooKeeper、Kafka、MySQL 顺序启动，并等待健康检查；
+- `status`：只读检查端口、组件命令和 MySQL 登录；
+- `stop`：按依赖逆序停止组件；
+- `.env` 保存本地连接参数，必须被 Git 忽略；
+- YARN、ZooKeeper 和 Kafka 使用 `setsid` 脱离调用 shell，启动命令结束后继续运行；
+- Kafka 启动支持有限次重试，用于处理 ZooKeeper 中旧 broker 临时节点尚未过期的重启场景；
+- MySQL 未运行时，`start/stop` 在交互终端请求本机 sudo 认证；
+- 脚本不创建 Kafka topic 或 MySQL 业务库，资源初始化留给后续阶段；
+- 健康检查失败时必须输出组件名、日志路径和可执行的恢复线索。
 
