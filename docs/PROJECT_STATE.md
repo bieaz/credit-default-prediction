@@ -5,12 +5,12 @@
 ## 基本信息
 
 - 项目：基于 Spark 的信用卡违约风险预测与实时推理系统
-- 当前阶段：S0 项目基线与环境
-- 阶段状态：待验收
+- 当前阶段：S1 数据与 Schema
+- 阶段状态：进行中
 - 最后更新：2026-12-13
 - 当前开发模式：分阶段开发；一个阶段只维护一篇开发日志
 - 技术方案：模块化批流一体方案 B
-- Git 仓库：`main` 分支；已有基线提交 `f6805c4`，S0 变更尚未提交
+- Git 仓库：`main` 分支；S0 基线提交为 `0ef002a`（`s0收官`）；S1 规划文档尚未提交
 
 ## 状态取值
 
@@ -22,133 +22,106 @@
 
 ## 本阶段目标
 
-完成项目文档治理基础设施，并建立可复现的 S0 环境基线：
+完成 S1 数据与 Schema 阶段的可复现基础：
 
-- 建立项目状态、阶段开发日志和阶段计划体系；
-- 确认 Python、Java、Spark、Hadoop/YARN、Kafka 和 MySQL 的实际版本；
-- 验证 YARN、Kafka、MySQL 和 HDFS 的可用性；
-- 建立目录骨架、忽略规则、配置样例和环境检查脚本；
-- 为 S1 数据与 Schema 阶段提供可复现起点。
+- 定义原始 CSV 的显式 Schema；
+- 记录数据来源、字段字典、校验信息和基础质量画像；
+- 建立本地/YARN 配置加载与路径抽象；
+- 完成训练/验证/测试划分并检查数据泄漏；
+- 明确 `cs-test.csv` 回放数据规则；
+- 编写第一批 pytest 测试。
 
 ## 已完成
 
-- [x] 总体框架设计文档；
-- [x] 文档导航、项目状态、阶段日志规范和模板；
-- [x] 总路线图和 S0 阶段实施计划；
-- [x] 三个 S0 开发日志已合并为 `docs/dev-log/2026-12-12-S0-foundation.md`；
-- [x] 删除所有预生成学习问题文件；
-- [x] Git 仓库已存在并位于 `main` 分支；
-- [x] 原始训练集和测试集已从源项目复制；
-- [x] 本地训练集与测试集 SHA-256 校验通过；
-- [x] HDFS 训练集路径和文件大小已确认；
-- [x] 原始数据、清洗数据、模型和 checkpoint 已被 Git 忽略；
-- [x] 项目目录骨架已建立；
-- [x] `.env.example`、`README.md`、`configs/README.md` 已建立；
-- [x] `scripts/check_env.sh` 已建立并执行；
-- [x] uv 0.13.15 和 uv 管理的 Python 3.11.18 已安装；
-- [x] Python 3.11 项目虚拟环境 `.venv` 已建立，依赖通过清华镜像安装；
-- [x] `.venv` 已通过 `--seed` 提供 pip/setuptools/wheel；
-- [x] `requirements.txt`、`requirements-dev.txt`、`requirements.lock.txt` 已建立；
-- [x] `scripts/bootstrap_python_env.sh` 默认安装 `requirements.lock.txt`；
-- [x] `.venv` PySpark local smoke test 已通过；
-- [x] `.venv` PySpark on YARN smoke test 已通过；
-- [x] `.env` 本地配置已建立并加入 Git 忽略；
-- [x] `scripts/cluster.sh` 已建立并通过 `start/status/stop/start` 完整生命周期实测；
-- [x] `tests/test_cluster_script.sh` 已通过；
-- [x] MySQL 已使用本地 `.env` 账号完成只读连接验证；
-- [x] Kafka 重启重试机制已通过一次真实未就绪场景验证；
-- [x] YARN、ZooKeeper、Kafka 已通过 `setsid` 验证可在启动命令结束后继续运行；
-- [x] SparkPi 已通过 `spark-submit --master yarn` 运行；
-- [x] PySpark smoke test 已通过 YARN 运行；
-- [x] 清洗输出路径已统一为 `data/cleaned/applications/`；
-- [x] S1—S6 的主线防遗漏清单已合并到总路线图和 `docs/BACKLOG.md`；
-- [x] 关键工程决策记录已建立：`docs/learning/report.md`；
-- [x] 关键工程决策记录已归入 `docs/learning/report.md`，相关导航引用已统一；
-- [x] 新旧项目隔离核验通过：当前 Git 根、运行配置和数据路径均指向新项目；旧项目仅作为原始数据来源，未复制其业务代码；
-- [x] Kafka connector 的决策时机、备选方案、验证标准和报告表述已记录；
-- [x] `D-004` 已补充无原始时间字段时的模拟事件时间设计、字段契约和 S4/S6 验证方案。
+- [x] S0 项目基线与环境；
+- [x] S0 用户验收（2026-12-13）；
+- [x] S0 基线提交 `0ef002a`；
+- [x] S1 实施计划已建立：`docs/superpowers/plans/2026-12-13-S1-data-schema.md`；
+- [x] S1 唯一开发日志已建立：`docs/dev-log/2026-12-13-S1-data-schema.md`；
+- [x] 真实训练集和测试集已只读核验；
+- [x] 原始 CSV 首列无表头、`cs-test.csv` 标签全空、重复业务行和缺失值已记录；
+- [x] 本地 Spark 裸路径被解释为 HDFS 的实际问题已定位，计划使用 `file://` URI；
+- [x] S0 的 `requirements.lock.txt` 和环境基线仍可作为 S1 起点。
 
 ## 未完成
 
-- [ ] 用户验收 S0；
-- [ ] 验收后提交 S0 基线；
-- [ ] S2 可选增强：是否创建只读/读写范围受限的 `credit_app` 账号（已列入 `docs/BACKLOG.md`，不阻塞课程主线）；
-- [ ] S1 显式 Schema、数据来源/字段说明、训练/验证/测试划分、数据质量检查、配置路径抽象和第一批 pytest 测试；
-- [ ] S4 根据回放方案决定是否上传 `cs-test.csv` 到 HDFS。
+- [ ] S1 显式 Schema 和 CSV 读取器；
+- [ ] 本地/YARN 配置加载与路径抽象；
+- [ ] 数据质量画像；
+- [ ] 训练/验证/测试划分与防泄漏检查；
+- [ ] 第一批 pytest 测试；
+- [ ] 真实数据画像 JSON 和数据字典；
+- [ ] S1 用户验收；
+- [ ] S2 及后续阶段事项仍按 `docs/BACKLOG.md` 推进。
 
 ## 当前有效接口
 
-当前尚未实现业务代码，暂无稳定业务代码接口。
+当前尚无已实现的 S1 业务代码接口。计划接口为：
 
-已确认的环境与数据接口：
+- `src/credit_default/schemas.py`：显式原始 CSV Schema；
+- `src/credit_default/config.py`：`AppConfig`、`SplitConfig`、`load_config(...)`；
+- `src/credit_default/data.py`：`read_raw_csv(...)`；
+- `src/credit_default/quality.py`：`profile_dataframe(...)`；
+- `src/credit_default/splitting.py`：稳定哈希划分；
+- `src/credit_default/reporting.py`：S1 画像报告。
 
-- 项目 Python：`.venv/bin/python`（Python 3.11.18）；
-- 环境重建入口：`scripts/bootstrap_python_env.sh`，默认使用清华镜像和 `requirements.lock.txt`；
-- 集群入口：`scripts/cluster.sh {start|status|stop|help}`；
-- `.env` 保存本机绝对解释器路径和连接参数，不提交 Git；
+已确认的资源接口：
 
 - 原始训练集：`data/raw/give-me-some-credit/cs-training.csv`；
 - 原始测试集：`data/raw/give-me-some-credit/cs-test.csv`；
 - HDFS 训练集：`hdfs://localhost:9000/data/give-me-some-credit/raw/cs-training.csv`；
-- 清洗后 Parquet：`data/cleaned/applications/`；
+- 清洗后 Parquet 计划路径：`data/cleaned/applications/`；
 - 主标签：`SeriousDlqin2yrs`；
-- 模型：Logistic Regression 与 GBTClassifier 对比；
-- 模型产物：完整 `PipelineModel` + `metadata.json`；
-- 流处理：Kafka → Structured Streaming → MySQL；
-- 时间语义：事件时间、Watermark、窗口聚合。
+- 本地资源路径应使用 `file://` URI，避免被当前默认 HDFS 文件系统误解释；
+- `cs-test.csv` 标签全空，只用于后续模拟无标签流。
 
 ## 当前关键路径
 
-- 原始数据：本地训练集和测试集均已就位，HDFS 训练集已确认；
-- 清洗后数据：计划路径已确定，等待 S2 生成；
+- 原始数据：训练集 150000 行、测试集 101503 行，均已就位；
+- 训练标签：0 为 139974 行，1 为 10026 行；
+- 测试标签：101503 行全部为空；
+- 清洗后数据：等待 S2 生成；
 - 模型目录：尚未生成模型；
-- MySQL：服务 active，`127.0.0.1:3306` 正在监听；本地 `.env` 账号已通过只读 `SELECT 1` 验证；业务数据库和业务表尚未创建；
-- Kafka：broker 正在监听 `9092`，当前 topic 列表为空；topic 将在 S4 创建；
+- MySQL：服务 active，`127.0.0.1:3306` 正在监听；业务库和业务表尚未创建；
+- Kafka：broker 正在监听 `9092`，topic 列表为空；topic 将在 S4 创建；
 - Spark：3.5.1，Scala 2.12.18，PySpark 3.5.1；
 - Hadoop/YARN：Hadoop 3.4.3，单节点 `RUNNING`；
 - Java：OpenJDK 11.0.31；
-- Python：项目 `.venv` 为 3.11.18；系统 Python 为 3.13.7，仅作为系统工具解释器。
-- Python 工具：uv 0.13.15；`.venv` 内含 pip、setuptools、wheel。
+- Python：项目 `.venv` 为 3.11.18；系统 Python 为 3.13.7，仅作为系统工具解释器；
 - Python 依赖：PySpark 3.5.1、pandas 2.2.3、NumPy 1.26.4、PyArrow 15.0.2、pytest 8.3.5；S0 锁定快照见 `requirements.lock.txt`。
-- Spark 发行包：3.5.1；其自带 Hadoop client 为 3.3.4；当前连接的本机 Hadoop/YARN 为 3.4.3，Local 与 YARN 烟测通过，完整业务兼容性留待 S2—S4 验证。
-- 集群脚本：`scripts/cluster.sh` 当前五项健康检查全部通过；MySQL 业务库和 Kafka topic 仍按阶段边界保持未初始化。
-- 项目虚拟环境脚本：`scripts/bootstrap_python_env.sh`，使用 Python 3.11、清华 PyPI 镜像和锁定依赖。
 
 ## 当前风险与决策点
 
-- `cs-test.csv` 的标签列为空，不能直接用于有监督评估；后续使用训练集内部划分评估，Kaggle 测试集用于无标签模拟流；
-- 项目 `.venv` 已完成 PySpark basic local/YARN 验证，但完整 ML Pipeline 仍需在 S3 实际验证；
-- 当前 `requirements.lock.txt` 是 S0 测试环境快照；S3 完整 ML Pipeline 跑通后必须重新生成最终锁定文件；
-- Kafka 3.2.1 与 Spark 3.5.1 的真实 connector 兼容性需在 S4 验证；
-- MySQL JDBC 驱动和账号权限需在 S2 写入前验证；`credit_app` 专用账号已列入 `docs/BACKLOG.md`，不提前创建；
-- HDFS 测试集尚未上传，是否上传由 S4 回放方案决定；
-- Kafka connector 在 S4 首个前置门槛验证；
-- 放大回放、事件时间设计和批量/流式一致性测试已列入 `docs/BACKLOG.md`，按阶段推进；
-- 需求、指标和吞吐量/延迟记录均已合并到总路线图，防止只存在于聊天或待做清单。
-- Kafka 重启时可能短暂遇到 ZooKeeper 旧 broker 临时节点；脚本已加入有限次重试，若持续失败需检查 `$KAFKA_HOME/logs/kafkaServer.out`。
-- 旧项目 `/home/bieaz/spark-credit-default-prediction` 是独立实现，仅用于原始数据来源和历史参考；不得把旧项目的代码、日志或运行结果当作当前项目证据。
+- S1 计划尚未经用户审阅，不能直接开始业务代码实现；
+- 本地 Spark 裸路径会按 HDFS 解释，必须使用 `file://` URI；
+- 原始 CSV 首列表头为空，显式 Schema 必须命名为 `row_id`；
+- `cs-test.csv` 标签全部为空，不能直接用于有监督评估；
+- 训练集存在重复业务行、缺失收入/家属数和 96/98 特殊编码，清洗策略留给 S2；
+- `requirements.lock.txt` 仍是 S0 快照，增加 PyYAML 后需更新并验证；
+- 完整 ML Pipeline 仍需在 S3 验证；
+- Kafka 3.2.1 与 Spark 3.5.1 的 connector 兼容性需在 S4 验证；
+- MySQL JDBC 驱动和账号权限需在 S2 写入前验证；
+- HDFS 测试集尚未上传，是否上传由 S4 回放方案决定。
 
 ## 问题提出规则
 
 - 不预生成学习题；
 - 只有实际开发中出现选择、异常、失败或验证问题时才提问；
-- 每次只提出一个当前最需要解决的问题；
+- 每次只提出当前最需要解决的问题；
 - 问题与结论记录在当前阶段开发日志中。
 
 ## 当前阻塞项
 
-- S0 无技术阻塞，等待用户验收；Python 3.11 虚拟环境和 PySpark on YARN 已验证；
-- `cluster.sh start/status/stop/start` 已完成一次完整停启回归；
-- `stop/start` 中的 MySQL 操作需要用户在本机交互终端提供 sudo 认证；
-- 未进入 S1，尚未开始 Schema 与数据划分。
+- S1 无技术阻塞；
+- S1 计划等待用户审阅和确认执行方式；
+- `cluster.sh` 的 MySQL `stop/start` 仍需要用户在交互终端提供 sudo 密码。
 
 ## 下一步动作
 
-1. 用户确认 S0 环境、数据和日志规则；
-2. 验收后提交 S0 基线；
-3. 进入 S1，读取真实 CSV 和 Schema 后再提出第一个实际开发问题；
-4. 当前不进行数据清洗、建模或实时流开发。
-5. 主线后续事项和简历增强事项见 `docs/BACKLOG.md`。
+1. 用户审阅 S1 计划；
+2. 确认执行方式后，按计划先写失败测试；
+3. 完成 S1 代码、真实画像报告、数据字典和阶段日志；
+4. S1 用户验收通过后，才进入 S2。
 
 ## 相关文档
 
@@ -156,5 +129,7 @@
 - 总路线图：`docs/superpowers/plans/2026-12-12-credit-default-master-roadmap.md`
 - S0 计划：`docs/superpowers/plans/2026-12-12-S0-foundation.md`
 - S0 阶段日志：`docs/dev-log/2026-12-12-S0-foundation.md`
+- S1 计划：`docs/superpowers/plans/2026-12-13-S1-data-schema.md`
+- S1 阶段日志：`docs/dev-log/2026-12-13-S1-data-schema.md`
 - 问题规则：`docs/learning/questions/README.md`
 - 关键工程决策记录：`docs/learning/report.md`

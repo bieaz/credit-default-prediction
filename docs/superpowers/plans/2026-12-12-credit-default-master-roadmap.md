@@ -90,7 +90,7 @@ docs/learning/report.md
 
 ## 1. 阶段总览
 
-- [ ] S0 项目基线与环境
+- [x] S0 项目基线与环境
 - [ ] S1 数据与 Schema
 - [ ] S2 清洗与 EDA
 - [ ] S3 建模与对比
