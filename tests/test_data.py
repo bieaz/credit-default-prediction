@@ -63,3 +63,18 @@ def test_reader_rejects_null_or_invalid_labels_when_label_is_required(
 
     with pytest.raises(ValueError, match="SeriousDlqin2yrs"):
         read_raw_csv(spark, source.as_uri(), require_label=True)
+
+
+def test_reader_treats_literal_na_as_null_without_losing_empty_nulls(spark, tmp_path):
+    source = tmp_path / "na-values.csv"
+    with source.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(HEADER)
+        writer.writerow(["1", "0", "0.2", "45", "0", "0.3", "NA", "8", "0", "1", "0", "NA"])
+        writer.writerow(["2", "1", "0.8", "31", "1", "0.7", "", "12", "0", "0", "1", ""])
+
+    frame = read_raw_csv(spark, source.as_uri(), require_label=True)
+
+    assert frame.count() == 2
+    assert frame.filter("MonthlyIncome IS NULL").count() == 2
+    assert frame.filter("NumberOfDependents IS NULL").count() == 2

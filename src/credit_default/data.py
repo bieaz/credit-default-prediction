@@ -19,6 +19,8 @@ def read_raw_csv(
         spark.read.schema(RAW_CSV_SCHEMA)
         .option("header", "true")
         .option("mode", "FAILFAST")
+        .option("nullValue", "NA")
+        .option("emptyValue", "")
         .csv(path)
     )
 
