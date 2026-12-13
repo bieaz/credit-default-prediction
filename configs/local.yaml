@@ -1,0 +1,13 @@
+app_env: local
+spark:
+  master: local[2]
+paths:
+  raw_training: data/raw/give-me-some-credit/cs-training.csv
+  raw_test: data/raw/give-me-some-credit/cs-test.csv
+  cleaned_data: data/cleaned/applications
+  replay_data: data/replay
+split:
+  seed: 42
+  train_ratio: 0.70
+  validation_ratio: 0.15
+  test_ratio: 0.15
