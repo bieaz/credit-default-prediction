@@ -91,7 +91,7 @@ docs/learning/report.md
 ## 1. 阶段总览
 
 - [x] S0 项目基线与环境
-- [x] S1 数据与 Schema（实现与验证完成，待用户验收）
+- [x] S1 数据与 Schema（实现、验证、用户验收并合并到 `main`）
 - [ ] S2 清洗与 EDA
 - [ ] S3 建模与对比
 - [ ] S4 模拟流与 Kafka

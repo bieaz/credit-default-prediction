@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-credit-default-spark-framework-design.md`
 
-**执行状态：** 任务 1—7 已完成实现和验证，阶段状态为 `待验收`（2026-12-13）。
+**执行状态：** 任务 1—7 已完成实现和验证；用户于 2026-12-13 明确验收，阶段状态为 `已完成`；2026-12-14 已通过 fast-forward 合并到 `main`。
 
 ## Global Constraints
 
@@ -385,7 +385,7 @@ git commit -m "feat: add reproducible s1 data profile report"
 
 **Interfaces:**
 - Consumes: 前六个任务的模块和真实 CSV。
-- Produces: 真实数据证据、字段字典、唯一 S1 日志和待用户验收的 S1 状态。
+- Produces: 真实数据证据、字段字典、唯一 S1 日志；用户验收后更新为 `已完成` 状态。
 
 - [x] **Step 1: 写真实数据集成测试**
 
@@ -418,7 +418,7 @@ Expected: 无输出。
 
 - [x] **Step 6: 更新阶段文档**
 
-将 S0 日志状态改为 `已完成` 并注明用户于 2026-12-13 验收；更新 S0 计划、索引和路线图状态。创建唯一 S1 日志，记录真实数据发现、接口变化、RED→GREEN 证据、AI 使用声明和待验收状态。`PROJECT_STATE.md` 改为 S1、`待验收`，并写清 S2 入口只等待用户确认。
+将 S0 日志状态改为 `已完成` 并注明用户于 2026-12-13 验收；更新 S0 计划、索引和路线图状态。创建唯一 S1 日志，记录真实数据发现、接口变化、RED→GREEN 证据和 AI 使用声明。用户验收后，将 S1 日志、`PROJECT_STATE.md` 和相关索引更新为 `已完成`，并冻结 S1 日志。
 
 - [x] **Step 7: 提交**
 
