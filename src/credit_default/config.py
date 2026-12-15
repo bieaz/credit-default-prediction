@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import math
 import os
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
-from typing import Mapping
 from urllib.parse import urlparse
 
 import yaml
+
 
 def _resolve_project_root() -> Path:
     override = os.environ.get("CREDIT_DEFAULT_PROJECT_ROOT")
@@ -27,6 +30,13 @@ MYSQL_ENV_KEYS = (
     "MYSQL_USER",
     "MYSQL_PASSWORD",
 )
+
+_TOPIC_PATTERN = re.compile(r"[A-Za-z0-9._-]+")
+_DEFAULT_REPLAY_START_TIME = "2026-12-13T10:00:00+08:00"
+
+
+def _default_replay_start_time() -> datetime:
+    return datetime.fromisoformat(_DEFAULT_REPLAY_START_TIME)
 
 
 @dataclass(frozen=True)
@@ -63,6 +73,69 @@ class ModelConfig:
 
 
 @dataclass(frozen=True)
+class KafkaConfig:
+    bootstrap_servers: str = "127.0.0.1:9092"
+    raw_topic: str = "credit_applications"
+    prediction_topic: str = "credit_predictions"
+    smoke_topic: str = "credit_applications_smoke"
+    partitions: int = 1
+    replication_factor: int = 1
+
+    def __post_init__(self) -> None:
+        _validate_bootstrap_servers(self.bootstrap_servers)
+        for field_name, value in (
+            ("raw_topic", self.raw_topic),
+            ("prediction_topic", self.prediction_topic),
+            ("smoke_topic", self.smoke_topic),
+        ):
+            _validate_topic(value, field_name)
+        topics = [self.raw_topic, self.prediction_topic, self.smoke_topic]
+        if len(set(topics)) != len(topics):
+            raise ValueError("kafka topics must be distinct")
+        _validate_non_bool_int(self.partitions, "kafka.partitions", minimum=1)
+        _validate_non_bool_int(
+            self.replication_factor,
+            "kafka.replication_factor",
+            minimum=1,
+        )
+
+
+@dataclass(frozen=True)
+class ReplayConfig:
+    start_time: datetime = field(default_factory=_default_replay_start_time)
+    event_interval_ms: int = 1000
+    late_event_probability: float = 0.05
+    late_event_delay_seconds: int = 120
+    random_seed: int = 20261213
+    rate_per_second: float = 0.0
+
+    def __post_init__(self) -> None:
+        _validate_aware_datetime(self.start_time, "replay.start_time")
+        _validate_non_bool_int(
+            self.event_interval_ms,
+            "replay.event_interval_ms",
+            minimum=1,
+        )
+        _validate_non_bool_int(
+            self.late_event_delay_seconds,
+            "replay.late_event_delay_seconds",
+            minimum=0,
+        )
+        _validate_non_bool_int(self.random_seed, "replay.random_seed")
+        probability = _validate_finite_float(
+            self.late_event_probability,
+            "replay.late_event_probability",
+        )
+        if not 0.0 <= probability <= 1.0:
+            raise ValueError("replay.late_event_probability must be between 0 and 1")
+        rate = _validate_finite_float(self.rate_per_second, "replay.rate_per_second")
+        if rate < 0.0:
+            raise ValueError("replay.rate_per_second must be non-negative")
+        object.__setattr__(self, "late_event_probability", probability)
+        object.__setattr__(self, "rate_per_second", rate)
+
+
+@dataclass(frozen=True)
 class AppConfig:
     app_env: str
     project_root: Path
@@ -74,11 +147,75 @@ class AppConfig:
     split: SplitConfig
     mysql: MySQLConfig
     model: ModelConfig
+    kafka: KafkaConfig = field(default_factory=KafkaConfig)
+    replay: ReplayConfig = field(default_factory=ReplayConfig)
 
 
 def mysql_environ(environ: Mapping[str, str]) -> dict[str, str]:
     """Extract only MySQL keys so unrelated shell values cannot alter YAML."""
     return {key: environ[key] for key in MYSQL_ENV_KEYS if key in environ}
+
+
+def _validate_bootstrap_servers(value: object) -> None:
+    if not isinstance(value, str) or not value:
+        raise ValueError("kafka.bootstrap_servers must be a non-empty host:port list")
+    for entry in value.split(","):
+        if not entry or entry != entry.strip() or any(ch.isspace() for ch in entry):
+            raise ValueError("kafka.bootstrap_servers contains an invalid entry")
+        if entry.count(":") != 1:
+            raise ValueError("kafka.bootstrap_servers entries must be host:port")
+        host, port_text = entry.split(":", 1)
+        if not host or any(ch in host for ch in "/?#"):
+            raise ValueError("kafka.bootstrap_servers contains an invalid host")
+        if re.fullmatch(r"[0-9]+", port_text) is None:
+            raise ValueError("kafka.bootstrap_servers contains an invalid port")
+        port = int(port_text)
+        if not 1 <= port <= 65535:
+            raise ValueError("kafka.bootstrap_servers port must be between 1 and 65535")
+
+
+def _validate_topic(value: object, field_name: str) -> None:
+    if (
+        not isinstance(value, str)
+        or not value
+        or value in {".", ".."}
+        or _TOPIC_PATTERN.fullmatch(value) is None
+    ):
+        raise ValueError(f"kafka.{field_name} is not a valid Kafka topic")
+
+
+def _validate_non_bool_int(
+    value: object,
+    field_name: str,
+    *,
+    minimum: int | None = None,
+) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{field_name} must be an integer")
+    if minimum is not None and value < minimum:
+        raise ValueError(f"{field_name} must be at least {minimum}")
+    return value
+
+
+def _validate_aware_datetime(value: object, field_name: str) -> datetime:
+    if not isinstance(value, datetime):
+        raise ValueError(f"{field_name} must be a timezone-aware datetime")
+    try:
+        offset = value.utcoffset()
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{field_name} must be a valid timezone-aware datetime") from exc
+    if value.tzinfo is None or offset is None:
+        raise ValueError(f"{field_name} must be a timezone-aware datetime")
+    return value
+
+
+def _validate_finite_float(value: object, field_name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{field_name} must be a finite number")
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"{field_name} must be finite")
+    return result
 
 
 def _read_env_file(path: Path) -> dict[str, str]:
@@ -183,6 +320,67 @@ def _validate_split(split: SplitConfig) -> SplitConfig:
     return split
 
 
+def _mapping_section(raw: Mapping[str, object], key: str) -> Mapping[str, object]:
+    section = raw.get(key) or {}
+    if not isinstance(section, Mapping):
+        raise ValueError(f"{key} configuration must be a mapping")
+    return section
+
+
+def _load_kafka_config(
+    raw_kafka: Mapping[str, object],
+    overrides: Mapping[str, str],
+) -> KafkaConfig:
+    defaults = KafkaConfig()
+    return KafkaConfig(
+        bootstrap_servers=overrides.get(
+            "KAFKA_BOOTSTRAP_SERVERS",
+            raw_kafka.get("bootstrap_servers", defaults.bootstrap_servers),
+        ),
+        raw_topic=overrides.get(
+            "KAFKA_RAW_TOPIC",
+            raw_kafka.get("raw_topic", defaults.raw_topic),
+        ),
+        prediction_topic=overrides.get(
+            "KAFKA_PREDICTION_TOPIC",
+            raw_kafka.get("prediction_topic", defaults.prediction_topic),
+        ),
+        smoke_topic=overrides.get(
+            "KAFKA_SMOKE_TOPIC",
+            raw_kafka.get("smoke_topic", defaults.smoke_topic),
+        ),
+        partitions=raw_kafka.get("partitions", defaults.partitions),
+        replication_factor=raw_kafka.get(
+            "replication_factor",
+            defaults.replication_factor,
+        ),
+    )
+
+
+def _load_replay_config(raw_replay: Mapping[str, object]) -> ReplayConfig:
+    defaults = ReplayConfig()
+    start_time_value = raw_replay.get("start_time", defaults.start_time)
+    if isinstance(start_time_value, str):
+        try:
+            start_time_value = datetime.fromisoformat(start_time_value)
+        except ValueError as exc:
+            raise ValueError("replay.start_time must be an ISO-8601 datetime") from exc
+    return ReplayConfig(
+        start_time=start_time_value,
+        event_interval_ms=raw_replay.get("event_interval_ms", defaults.event_interval_ms),
+        late_event_probability=raw_replay.get(
+            "late_event_probability",
+            defaults.late_event_probability,
+        ),
+        late_event_delay_seconds=raw_replay.get(
+            "late_event_delay_seconds",
+            defaults.late_event_delay_seconds,
+        ),
+        random_seed=raw_replay.get("random_seed", defaults.random_seed),
+        rate_per_second=raw_replay.get("rate_per_second", defaults.rate_per_second),
+    )
+
+
 def load_config(
     env_file: str | Path | None = None,
     config_path: str | Path | None = None,
@@ -213,6 +411,8 @@ def load_config(
     raw_split = raw["split"]
     raw_mysql = raw.get("mysql") or {}
     raw_model = raw.get("model") or {}
+    raw_kafka = _mapping_section(raw, "kafka")
+    raw_replay = _mapping_section(raw, "replay")
     split = _validate_split(
         SplitConfig(
             seed=int(overrides.get("SPLIT_SEED", raw_split["seed"])),
@@ -254,4 +454,6 @@ def load_config(
             password=str(overrides.get("MYSQL_PASSWORD", "")),
         ),
         model=_load_model_config(raw_model),
+        kafka=_load_kafka_config(raw_kafka, overrides),
+        replay=_load_replay_config(raw_replay),
     )

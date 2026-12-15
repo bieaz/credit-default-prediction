@@ -9,7 +9,7 @@
 - MySQL：保存 EDA、模型评估、预测和窗口结果；
 - Dashboard：以轻量图表展示实时推理结果。
 
-当前处于 **S2 数据清洗与探索性分析** 阶段，已完成本地/YARN 批处理、MySQL/JDBC 和真实数据验证，等待用户验收；S3 特征工程与建模尚未开始。
+当前处于 **S4 模拟流与 Kafka** 阶段，已完成 Kafka connector 的 YARN 冒烟、无标签测试集回放生产者、topic 幂等初始化与真实 Kafka 验证，等待用户验收；S5 在线推理尚未开始。
 
 ## 技术栈
 
@@ -37,7 +37,7 @@ source .venv/bin/activate
 bash scripts/check_env.sh
 ```
 
-依赖声明位于 `requirements.txt` 和 `requirements-dev.txt`，完整测试环境快照位于 `requirements.lock.txt`。`scripts/bootstrap_python_env.sh` 默认安装锁定文件并通过清华 PyPI 镜像解析包；可通过 `REQUIREMENTS_FILE` 临时指定其他依赖文件。PySpark 安装在 `.venv` 中，但 Spark 集群本身仍由 `/opt/spark` 提供；`.venv` 不会替代 Spark 安装目录。完整 ML Pipeline 跑通后会在 S3 重新生成并固定最终依赖快照。
+依赖声明位于 `requirements.txt` 和 `requirements-dev.txt`，完整测试环境快照位于 `requirements.lock.txt`。`scripts/bootstrap_python_env.sh` 默认安装锁定文件并通过清华 PyPI 镜像解析包；可通过 `REQUIREMENTS_FILE` 临时指定其他依赖文件。PySpark 安装在 `.venv` 中，但 Spark 集群本身仍由 `/opt/spark` 提供；`.venv` 不会替代 Spark 安装目录。S3 完成后保留了固定模型依赖快照，S4 已补充并锁定 `kafka-python==3.0.13`。
 
 ## 数据路径
 
@@ -163,6 +163,65 @@ git diff --check
 ```
 
 清洗规则、固定分桶和 EDA 口径见 `docs/data/credit-default-data.md`；实验报告提纲见 `reports/s2/experiment-report-outline.md`，开发过程记录见 `docs/dev-log/2026-12-14-S2-cleaning-eda.md`。
+
+## S4 模拟流与 Kafka 运行
+
+S4 先验证 Spark Kafka connector 的 YARN 兼容性，再由独立 Python 生产者把无标签 `cs-test.csv` 转换为 `s4-v1` JSON 消息并回放到 Kafka。运行前先确认 `bash scripts/cluster.sh status` 五项均为 OK。
+
+幂等初始化三个 topic（已存在的 topic 只报告 `[EXISTS]`，不删除、不修改、不重建）：
+
+```bash
+bash scripts/init_kafka_topics.sh configs/local.yaml
+```
+
+默认创建 `credit_applications`（原始申请）、`credit_predictions`（预测，S4 只创建不写入）和 `credit_applications_smoke`（YARN connector smoke）三个 topic，默认 1 partition / 1 replica。
+
+受控回放示例（每行逐条等待 broker ack；摘要写入被忽略的 `data/replay/`）：
+
+```bash
+bash scripts/run_replay_producer.sh \
+  --config configs/local.yaml \
+  --limit 100 \
+  --rate 20 \
+  --seed 20261215 \
+  --summary-path data/replay/s4_run_summary.json
+```
+
+`configs/local.yaml` 的 `raw_test` 默认指向本地 `cs-test.csv`；使用 `configs/yarn.yaml` 时，其 `raw_test` 为 HDFS URI，需额外传入本地 `--input-path data/raw/give-me-some-credit/cs-test.csv`。`--limit` 是本次发送总数；`--loop` 会在文件末尾回绕且保持全局 sequence 递增；`--rate 0` 表示不限速。退出码约定为：校验失败 `2`、Kafka 发送/确认失败 `1`、用户中断 `130`、成功 `0`。
+
+YARN connector smoke（固定 `org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1`，只允许 `spark.master=yarn`）：
+
+```bash
+bash scripts/run_kafka_smoke.sh configs/yarn.yaml
+```
+
+只查看 topic offset（不打印消息值）：
+
+```bash
+/opt/kafka/bin/kafka-get-offsets.sh \
+  --bootstrap-server 127.0.0.1:9092 \
+  --topic credit_applications
+```
+
+可选真实 Kafka 集成测试会在 raw topic 追加 5 条**合成 fixture** 消息（不复制真实 `cs-test.csv` 特征值），并核对 prediction topic 不增加：
+
+```bash
+RUN_KAFKA_INTEGRATION=1 \
+PYSPARK_PYTHON=.venv/bin/python \
+PYSPARK_DRIVER_PYTHON=.venv/bin/python \
+.venv/bin/python -m pytest tests/integration/test_s4_kafka.py -q
+```
+
+S4 消息和指标口径：
+
+- `application_id = cs-test-{row_id}`；循环回放重复同一记录时 ID 不变，`event_time` 随全局 sequence 继续前进；
+- `event_time` 是按配置和 seed 生成的模拟/虚拟时间，不是原始业务发生时间，不进入模型特征；
+- `ingest_time` 是每条消息在真实 `producer.send()` 前采集的本机系统时间；
+- 原始消息字段固定为 4 个元数据字段 + 10 个无标签特征，不包含 `row_id`、`SeriousDlqin2yrs`、`dataset_split`、`class_weight` 或 S3 派生特征；
+- 摘要中的吞吐量是“单条在途、逐条 ack”的受控回放吞吐，不是 Kafka 峰值吞吐；`send_to_ack_latency_ms` 是发送到 broker 确认的延迟，不是 Kafka→Spark→MySQL 端到端延迟；
+- S4 不加载模型、不写 MySQL、不向 `credit_predictions` 发布预测消息。
+
+实现与验证记录见 `docs/dev-log/2026-12-15-S4-kafka-replay.md` 和 `reports/s4/experiment-report-outline.md`。
 
 ## 文档入口
 

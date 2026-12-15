@@ -1,7 +1,7 @@
 # 2026-12-15 S3 建模与对比
 
 - 阶段：S3
-- 状态：待验收
+- 状态：已完成
 - 阶段开始日期：2026-12-15
 - 最后更新：2026-12-15
 - 关联计划：`docs/superpowers/plans/2026-12-15-S3-modeling-comparison.md`
@@ -282,3 +282,11 @@
 - 文档同步：`AGENTS.md`、`docs/reporting/EXPERIMENT_REPORT_GUIDE.md`、`docs/learning/report.md`（D-007 修订记录）、`docs/PROJECT_STATE.md`、`docs/dev-log/INDEX.md`、`README.md`、`reports/s2/experiment-report-outline.md`、`reports/s3/experiment-report-outline.md`、`docs/superpowers/plans/2026-12-12-credit-default-master-roadmap.md`；清理已删除目录的活跃入口，并把截图要求改为“不采集或保留截图”；
 - 兼容边界：本条取代上一节“既有 S2/S3 evidence 保留为历史”的说明；S2 冻结开发日志 `docs/dev-log/2026-12-14-S2-cleaning-eda.md` 与历史计划 `docs/superpowers/plans/2026-12-14-S2-cleaning-eda.md`、`docs/superpowers/plans/2026-12-15-S3-modeling-comparison.md` 未修改；其中旧路径仅作为历史过程记录保留；
 - 验证：`git diff --check` 退出码 0；`git diff --quiet -- docs/dev-log/2026-12-14-S2-cleaning-eda.md` 退出码 0；活跃文档检索后，未再发现把旧目录作为当前入口或要求保留截图的条款，剩余命中均为禁止/已删除说明或 D-007 原文加修订记录；`find reports -maxdepth 4 -type f` 仅列出 S1/S2/S3 运行产物与两阶段报告提纲；S3 状态仍为“待验收”，未执行 `git commit`。
+
+### 2026-12-15：用户验收与日志冻结
+
+- 用户于 2026-12-15 在本会话中明确确认“S3 已明确验收”；
+- 验收依据：S3 开发日志记录了最终 pytest `174 passed, 2 skipped`、本地和 YARN 真实训练、MySQL `model_comparison` 5 行回读、模型重载 22327 行且最大概率差 `0.0`、YARN Application `application_1797335332296_0001` 为 `FINISHED / SUCCEEDED`，以及 Shell、集群、差异和安全/忽略检查通过；
+- 状态更新：S3 由“待验收”改为“已完成”；本日志自此冻结，仅允许明确标注的更正；
+- S3 实现改动仍未在本次对话获得 Git 提交授权，未执行 `git commit`；
+- 下一步按已批准计划启动 S4 模拟流与 Kafka。

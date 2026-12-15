@@ -31,3 +31,19 @@ model:
   gbt_max_iter: 50
   gbt_step_size: 0.1
   seed: 42
+
+kafka:
+  bootstrap_servers: 127.0.0.1:9092
+  raw_topic: credit_applications
+  prediction_topic: credit_predictions
+  smoke_topic: credit_applications_smoke
+  partitions: 1
+  replication_factor: 1
+
+replay:
+  start_time: "2026-12-13T10:00:00+08:00"
+  event_interval_ms: 1000
+  late_event_probability: 0.05
+  late_event_delay_seconds: 120
+  random_seed: 20261213
+  rate_per_second: 0.0

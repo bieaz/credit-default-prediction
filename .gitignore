@@ -25,3 +25,5 @@ derby.log
 
 lib/jdbc/*.jar
 !lib/jdbc/.gitkeep
+
+lib/kafka/

@@ -289,3 +289,237 @@ def test_invalid_model_config_raises_value_error(tmp_path, field_name, value):
 
     with pytest.raises(ValueError):
         load_config(config_path=config_path, environ={})
+
+
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+
+from credit_default.config import KafkaConfig, ReplayConfig
+
+
+def _write_config_with_section(path: Path, section: str, body: str) -> Path:
+    base = _write_config(path).read_text(encoding="utf-8")
+    path.write_text(f"{base}\n{section}:\n{body}", encoding="utf-8")
+    return path
+
+
+def test_kafka_and_replay_config_defaults_are_backward_compatible(tmp_path):
+    config = load_config(
+        config_path=_write_config(tmp_path / "legacy.yaml"),
+        environ={},
+    )
+    assert config.kafka == KafkaConfig()
+    assert config.replay == ReplayConfig()
+    assert config.kafka.bootstrap_servers == "127.0.0.1:9092"
+    assert config.kafka.raw_topic == "credit_applications"
+    assert config.kafka.prediction_topic == "credit_predictions"
+    assert config.kafka.smoke_topic == "credit_applications_smoke"
+    assert config.kafka.partitions == 1
+    assert config.kafka.replication_factor == 1
+    assert config.replay.start_time == datetime.fromisoformat(
+        "2026-12-13T10:00:00+08:00"
+    )
+    assert config.replay.event_interval_ms == 1000
+    assert config.replay.late_event_probability == pytest.approx(0.05)
+    assert config.replay.late_event_delay_seconds == 120
+    assert config.replay.random_seed == 20261213
+    assert config.replay.rate_per_second == pytest.approx(0.0)
+
+
+def test_kafka_env_overrides_yaml_topics():
+    config = load_config(
+        config_path="configs/local.yaml",
+        environ={
+            "KAFKA_BOOTSTRAP_SERVERS": "127.0.0.1:19092",
+            "KAFKA_RAW_TOPIC": "override_raw",
+            "KAFKA_PREDICTION_TOPIC": "override_predictions",
+            "KAFKA_SMOKE_TOPIC": "override_smoke",
+        },
+    )
+    assert config.kafka.bootstrap_servers == "127.0.0.1:19092"
+    assert config.kafka.raw_topic == "override_raw"
+    assert config.kafka.prediction_topic == "override_predictions"
+    assert config.kafka.smoke_topic == "override_smoke"
+
+
+def test_local_and_yarn_configs_load_identical_s4_sections():
+    local = load_config(config_path="configs/local.yaml", environ={})
+    yarn = load_config(config_path="configs/yarn.yaml", environ={})
+    assert local.kafka == yarn.kafka
+    assert local.replay == yarn.replay
+
+
+def test_s4_yaml_sections_are_parsed_and_validated(tmp_path):
+    config_path = _write_config(tmp_path / "s4.yaml")
+    base = config_path.read_text(encoding="utf-8")
+    config_path.write_text(
+        base
+        + "\nkafka:\n"
+        + "  bootstrap_servers: 127.0.0.1:19092,127.0.0.1:19093\n"
+        + "  raw_topic: applications_raw\n"
+        + "  prediction_topic: applications_predictions\n"
+        + "  smoke_topic: applications_smoke\n"
+        + "  partitions: 3\n"
+        + "  replication_factor: 2\n"
+        + "replay:\n"
+        + '  start_time: "2026-12-15T09:30:00+08:00"\n'
+        + "  event_interval_ms: 500\n"
+        + "  late_event_probability: 0.25\n"
+        + "  late_event_delay_seconds: 30\n"
+        + "  random_seed: 7\n"
+        + "  rate_per_second: 12.5\n",
+        encoding="utf-8",
+    )
+    config = load_config(config_path=config_path, environ={})
+    assert config.kafka.bootstrap_servers == "127.0.0.1:19092,127.0.0.1:19093"
+    assert config.kafka.raw_topic == "applications_raw"
+    assert config.kafka.prediction_topic == "applications_predictions"
+    assert config.kafka.smoke_topic == "applications_smoke"
+    assert config.kafka.partitions == 3
+    assert config.kafka.replication_factor == 2
+    assert config.replay.start_time == datetime.fromisoformat(
+        "2026-12-15T09:30:00+08:00"
+    )
+    assert config.replay.event_interval_ms == 500
+    assert config.replay.late_event_probability == pytest.approx(0.25)
+    assert config.replay.late_event_delay_seconds == 30
+    assert config.replay.random_seed == 7
+    assert config.replay.rate_per_second == pytest.approx(12.5)
+
+
+@pytest.mark.parametrize(
+    "bootstrap_servers",
+    [
+        "",
+        "localhost",
+        "localhost:0",
+        "localhost:65536",
+        "http://localhost:9092",
+        " localhost:9092",
+        "localhost:9092 ",
+        "localhost:9092,",
+        "localhost:9092, 127.0.0.1:9093",
+        "localhost:abc",
+        "localhost:9092:extra",
+        ":9092",
+    ],
+)
+def test_invalid_kafka_bootstrap_servers_raise_value_error(bootstrap_servers):
+    with pytest.raises(ValueError):
+        KafkaConfig(bootstrap_servers=bootstrap_servers)
+
+
+@pytest.mark.parametrize(
+    "topic",
+    ["", ".", "..", "bad topic", "bad/topic", "bad:topic", " topic", "topic "],
+)
+def test_invalid_kafka_topic_raises_value_error(topic):
+    with pytest.raises(ValueError):
+        KafkaConfig(raw_topic=topic)
+
+
+@pytest.mark.parametrize(
+    ("field_name", "value"),
+    [
+        ("raw_topic", "credit_predictions"),
+        ("prediction_topic", "credit_applications"),
+        ("smoke_topic", "credit_applications"),
+    ],
+)
+def test_kafka_topics_must_be_distinct(field_name, value):
+    with pytest.raises(ValueError):
+        replace(KafkaConfig(), **{field_name: value})
+
+
+@pytest.mark.parametrize(
+    ("field_name", "value"),
+    [
+        ("partitions", 0),
+        ("partitions", -1),
+        ("partitions", True),
+        ("partitions", 1.5),
+        ("partitions", "1"),
+        ("replication_factor", 0),
+        ("replication_factor", -1),
+        ("replication_factor", False),
+        ("replication_factor", "1"),
+    ],
+)
+def test_invalid_kafka_partition_settings_raise_value_error(field_name, value):
+    with pytest.raises(ValueError):
+        replace(KafkaConfig(), **{field_name: value})
+
+
+@pytest.mark.parametrize(
+    "start_time",
+    [
+        datetime(2026, 12, 13, 10, 0, 0),
+        "2026-12-13T10:00:00+08:00",
+        None,
+    ],
+)
+def test_replay_start_time_requires_aware_datetime(start_time):
+    with pytest.raises(ValueError):
+        replace(ReplayConfig(), start_time=start_time)
+
+
+def test_replay_start_time_yaml_must_be_aware_iso8601(tmp_path):
+    path = _write_config_with_section(
+        tmp_path / "naive.yaml",
+        "replay",
+        '  start_time: "2026-12-13T10:00:00"\n',
+    )
+    with pytest.raises(ValueError):
+        load_config(config_path=path, environ={})
+
+
+@pytest.mark.parametrize(
+    ("field_name", "value"),
+    [
+        ("event_interval_ms", 0),
+        ("event_interval_ms", -1),
+        ("event_interval_ms", True),
+        ("event_interval_ms", 1.5),
+        ("event_interval_ms", "1000"),
+        ("late_event_delay_seconds", -1),
+        ("late_event_delay_seconds", True),
+        ("late_event_delay_seconds", 1.5),
+        ("late_event_delay_seconds", "120"),
+        ("random_seed", True),
+        ("random_seed", 1.0),
+        ("random_seed", "42"),
+        ("late_event_probability", -0.1),
+        ("late_event_probability", 1.1),
+        ("late_event_probability", float("nan")),
+        ("late_event_probability", float("inf")),
+        ("late_event_probability", True),
+        ("late_event_probability", "0.5"),
+        ("rate_per_second", -1.0),
+        ("rate_per_second", float("nan")),
+        ("rate_per_second", float("inf")),
+        ("rate_per_second", True),
+        ("rate_per_second", "0"),
+    ],
+)
+def test_invalid_replay_configuration_raises_value_error(field_name, value):
+    with pytest.raises(ValueError):
+        replace(ReplayConfig(), **{field_name: value})
+
+
+def test_invalid_kafka_yaml_types_raise_value_error(tmp_path):
+    path = _write_config_with_section(
+        tmp_path / "bad-kafka.yaml",
+        "kafka",
+        "  bootstrap_servers: 127.0.0.1:9092\n"
+        "  partitions: true\n",
+    )
+    with pytest.raises(ValueError):
+        load_config(config_path=path, environ={})
+
+
+def test_env_override_causing_duplicate_topics_raises_value_error():
+    with pytest.raises(ValueError):
+        load_config(
+            config_path="configs/local.yaml",
+            environ={"KAFKA_RAW_TOPIC": "credit_predictions"},
+        )
