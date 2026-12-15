@@ -4,14 +4,29 @@ from __future__ import annotations
 
 import math
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping
 from urllib.parse import urlparse
 
 import yaml
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+def _resolve_project_root() -> Path:
+    override = os.environ.get("CREDIT_DEFAULT_PROJECT_ROOT")
+    if override:
+        return Path(override).expanduser().resolve()
+    return Path(__file__).resolve().parents[2]
+
+
+PROJECT_ROOT = _resolve_project_root()
+
+MYSQL_ENV_KEYS = (
+    "MYSQL_HOST",
+    "MYSQL_PORT",
+    "MYSQL_DATABASE",
+    "MYSQL_USER",
+    "MYSQL_PASSWORD",
+)
 
 
 @dataclass(frozen=True)
@@ -20,6 +35,15 @@ class SplitConfig:
     train_ratio: float
     validation_ratio: float
     test_ratio: float
+
+
+@dataclass(frozen=True)
+class MySQLConfig:
+    host: str
+    port: int
+    database: str
+    user: str
+    password: str = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -32,6 +56,12 @@ class AppConfig:
     cleaned_data_path: str
     replay_data_path: str
     split: SplitConfig
+    mysql: MySQLConfig
+
+
+def mysql_environ(environ: Mapping[str, str]) -> dict[str, str]:
+    """Extract only MySQL keys so unrelated shell values cannot alter YAML."""
+    return {key: environ[key] for key in MYSQL_ENV_KEYS if key in environ}
 
 
 def _read_env_file(path: Path) -> dict[str, str]:
@@ -106,6 +136,7 @@ def load_config(
     spark_master = overrides.get("SPARK_MASTER", str(raw["spark"]["master"]))
     raw_paths = raw["paths"]
     raw_split = raw["split"]
+    raw_mysql = raw.get("mysql") or {}
     split = _validate_split(
         SplitConfig(
             seed=int(overrides.get("SPLIT_SEED", raw_split["seed"])),
@@ -134,4 +165,16 @@ def load_config(
             overrides.get("REPLAY_DATA_PATH", raw_paths["replay_data"])
         ),
         split=split,
+        mysql=MySQLConfig(
+            host=str(overrides.get("MYSQL_HOST", raw_mysql.get("host", "127.0.0.1"))),
+            port=int(overrides.get("MYSQL_PORT", raw_mysql.get("port", 3306))),
+            database=str(
+                overrides.get(
+                    "MYSQL_DATABASE",
+                    raw_mysql.get("database", "credit_default"),
+                )
+            ),
+            user=str(overrides.get("MYSQL_USER", raw_mysql.get("user", "credit_user"))),
+            password=str(overrides.get("MYSQL_PASSWORD", "")),
+        ),
     )

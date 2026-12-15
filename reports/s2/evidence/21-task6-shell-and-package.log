@@ -1,0 +1,18 @@
+源码包已生成: dist/credit_default_src.zip
+Archive:  dist/credit_default_src.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  2026-12-14 11:52   credit_default/
+     1217  2026-12-14 11:38   credit_default/schemas.py
+      961  2026-12-14 11:38   credit_default/data.py
+       87  2026-12-14 11:38   credit_default/__init__.py
+     7486  2026-12-14 11:49   credit_default/eda.py
+     4209  2026-12-14 11:38   credit_default/quality.py
+     3511  2026-12-14 11:51   credit_default/eda_reporting.py
+     1956  2026-12-14 11:53   credit_default/mysql_io.py
+     3038  2026-12-14 11:38   credit_default/reporting.py
+     2223  2026-12-14 11:38   credit_default/splitting.py
+     5569  2026-12-14 11:52   credit_default/config.py
+     5928  2026-12-14 11:40   credit_default/cleaning.py
+---------                     -------
+    36185                     12 files

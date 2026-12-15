@@ -9,7 +9,7 @@
 - MySQL：保存 EDA、模型评估、预测和窗口结果；
 - Dashboard：以轻量图表展示实时推理结果。
 
-当前处于 **S0 项目基线与环境** 阶段，尚未进入数据清洗与建模。
+当前处于 **S2 数据清洗与探索性分析** 阶段，已完成本地/YARN 批处理、MySQL/JDBC 和真实数据验证，等待用户验收；S3 特征工程与建模尚未开始。
 
 ## 技术栈
 
@@ -61,10 +61,16 @@ HDFS 训练集：
 hdfs://localhost:9000/data/give-me-some-credit/raw/cs-training.csv
 ```
 
-清洗后的 Parquet 计划写入：
+清洗后的本地 Parquet 写入：
 
 ```text
 data/cleaned/applications/
+```
+
+YARN 模式的清洗结果写入：
+
+```text
+hdfs://localhost:9000/data/give-me-some-credit/cleaned/applications
 ```
 
 `cs-test.csv` 的标签列为空，不能直接用于有监督模型评估。后续应从训练集内部划分训练、验证和测试集；Kaggle 测试集主要用于模拟无标签线上申请流。
@@ -113,7 +119,49 @@ bash scripts/cluster.sh status
 bash scripts/cluster.sh stop
 ```
 
-`start` 和 `stop` 都是幂等的；日志写入 `logs/cluster/`，该目录不提交到 Git。YARN、ZooKeeper 和 Kafka 通过 `setsid` 脱离当前 shell，关闭启动终端后仍会继续运行。MySQL 未运行时，脚本会在交互终端提示输入本机 sudo 密码。Kafka 启动默认最多尝试 3 次，用于处理 ZooKeeper 中旧 broker 临时节点尚未过期的重启场景；对应参数为 `KAFKA_START_ATTEMPTS`、`KAFKA_READY_TIMEOUT` 和 `KAFKA_RETRY_DELAY`。脚本不会在 S0 创建 Kafka topic、MySQL 业务库或业务表。
+`start` 和 `stop` 都是幂等的；日志写入 `logs/cluster/`，该目录不提交到 Git。YARN、ZooKeeper 和 Kafka 通过 `setsid` 脱离当前 shell，关闭启动终端后仍会继续运行。MySQL 未运行时，脚本会在交互终端提示输入本机 sudo 密码。Kafka 启动默认最多尝试 3 次，用于处理 ZooKeeper 中旧 broker 临时节点尚未过期的重启场景；对应参数为 `KAFKA_START_ATTEMPTS`、`KAFKA_READY_TIMEOUT` 和 `KAFKA_RETRY_DELAY`。
+
+## S2 清洗与 EDA 运行
+
+S2 的批处理入口会初始化 MySQL 表、校验 JDBC 驱动、打包源码，然后提交 Spark 作业。运行前确认 `.env` 中的 `MYSQL_*` 连接信息可用，且 `scripts/cluster.sh status` 五项均为 OK。
+
+本地模式：
+
+```bash
+bash scripts/run_batch_eda.sh configs/local.yaml
+```
+
+YARN 模式：
+
+```bash
+bash scripts/run_batch_eda.sh configs/yarn.yaml
+```
+
+主要输出：
+
+```text
+data/cleaned/applications/                 # 本地清洗 Parquet（YARN 模式写入 HDFS）
+reports/s2/eda_summary.json                # 5 张 EDA 聚合表
+reports/figures/s2/*.png                   # 4 张 EDA 图
+MySQL credit_default.eda_*                 # 5 张 EDA 表
+reports/s2/evidence/                       # 命令日志、复现说明和报告证据索引
+```
+
+JDBC 回读验证：
+
+```bash
+RUN_MYSQL_INTEGRATION=1 .venv/bin/python -m pytest tests/integration/test_s2_mysql.py -q
+```
+
+完整测试：
+
+```bash
+.venv/bin/python -m pytest -q
+bash tests/test_cluster_script.sh
+git diff --check
+```
+
+清洗规则、固定分桶和 EDA 口径见 `docs/data/credit-default-data.md`；实验报告截图与复现步骤见 `reports/s2/evidence/README.md`。
 
 ## 文档入口
 
@@ -123,4 +171,4 @@ bash scripts/cluster.sh stop
 2. `docs/dev-log/INDEX.md`
 3. `docs/superpowers/specs/2026-12-12-credit-default-spark-framework-design.md`
 4. `docs/superpowers/plans/2026-12-12-credit-default-master-roadmap.md`
-5. 当前阶段计划与 `docs/learning/questions/README.md`
+5. 当前阶段计划、`reports/s2/evidence/README.md` 与 `docs/learning/questions/README.md`
