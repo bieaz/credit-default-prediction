@@ -36,8 +36,12 @@ for table in "${tables[@]}"; do
 done
 grep -Fq "model_comparison" scripts/init_mysql.sh \
   || fail "init_mysql.sh must verify model_comparison"
-grep -Fq "6 张表" scripts/init_mysql.sh \
-  || fail "init_mysql.sh completion message must report 6 tables"
+for table in stream_predictions stream_predictions_stage; do
+  grep -Fq "$table" scripts/init_mysql.sh \
+    || fail "init_mysql.sh must verify $table"
+done
+grep -Fq "8 张表" scripts/init_mysql.sh \
+  || fail "init_mysql.sh completion message must report 8 tables"
 
 git check-ignore -q lib/jdbc/mysql-connector-j-8.4.0.jar \
   || fail "JDBC JAR must be ignored"

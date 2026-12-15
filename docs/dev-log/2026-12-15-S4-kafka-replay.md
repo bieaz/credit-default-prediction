@@ -294,3 +294,10 @@ PYSPARK_DRIVER_PYTHON=.venv/bin/python \
 - `docs/learning/report.md` 的 D-003、D-004 既有口径未被实现改变，因此不改写历史决策原文；
 - 正式实验报告尚未撰写，须在用户验收 S4、固定最终提交并重新验证后完成；
 - 当前未获得当前对话的 Git 提交授权，未执行 `git commit`。
+
+### 2026-12-15：用户验收与日志冻结
+
+- 用户在当前对话中明确确认“确认 s4 验收，接下来开发 s5”；
+- 依据用户验收与本日志已记录的最终验证结果（完整 pytest `307 passed, 3 skipped`；真实 Kafka 集成测试 `1 passed`；三次 YARN connector smoke 均为 `FINISHED / SUCCEEDED`，checkpoint 恢复 `3 → 3 → 5`），S4 阶段状态由“待验收”更新为“已完成”；
+- 本日志自本记录起冻结；后续仅允许追加明确标注的更正，不再修改既有开发事实；
+- S4 正式实验报告待固定最终提交并按约定重跑最终流程后撰写；S5 在线推理自本日起启动。

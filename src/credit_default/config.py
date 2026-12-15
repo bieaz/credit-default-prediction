@@ -136,6 +136,23 @@ class ReplayConfig:
 
 
 @dataclass(frozen=True)
+class StreamingConfig:
+    checkpoint_path: str = "data/checkpoints/stream_predictions"
+    trigger_interval_seconds: int = 5
+    starting_offsets: str = "earliest"
+
+    def __post_init__(self) -> None:
+        _validate_streaming_checkpoint_path(self.checkpoint_path)
+        _validate_non_bool_int(
+            self.trigger_interval_seconds,
+            "streaming.trigger_interval_seconds",
+            minimum=1,
+        )
+        if self.starting_offsets not in {"earliest", "latest"}:
+            raise ValueError("streaming.starting_offsets must be earliest or latest")
+
+
+@dataclass(frozen=True)
 class AppConfig:
     app_env: str
     project_root: Path
@@ -149,6 +166,7 @@ class AppConfig:
     model: ModelConfig
     kafka: KafkaConfig = field(default_factory=KafkaConfig)
     replay: ReplayConfig = field(default_factory=ReplayConfig)
+    streaming: StreamingConfig = field(default_factory=StreamingConfig)
 
 
 def mysql_environ(environ: Mapping[str, str]) -> dict[str, str]:
@@ -194,6 +212,23 @@ def _validate_non_bool_int(
         raise ValueError(f"{field_name} must be an integer")
     if minimum is not None and value < minimum:
         raise ValueError(f"{field_name} must be at least {minimum}")
+    return value
+
+
+def _validate_streaming_checkpoint_path(value: object) -> str:
+    if (
+        not isinstance(value, str)
+        or not value
+        or value != value.strip()
+        or "\x00" in value
+    ):
+        raise ValueError("streaming.checkpoint_path must be a non-empty path or URI")
+    parsed = urlparse(value)
+    path_text = parsed.path if parsed.scheme else value
+    if path_text in {".", ".."} or any(
+        part in {".", ".."} for part in Path(path_text).parts
+    ):
+        raise ValueError("streaming.checkpoint_path must not contain . or .. segments")
     return value
 
 
@@ -381,6 +416,24 @@ def _load_replay_config(raw_replay: Mapping[str, object]) -> ReplayConfig:
     )
 
 
+def _load_streaming_config(raw_streaming: Mapping[str, object]) -> StreamingConfig:
+    defaults = StreamingConfig()
+    return StreamingConfig(
+        checkpoint_path=raw_streaming.get(
+            "checkpoint_path",
+            defaults.checkpoint_path,
+        ),
+        trigger_interval_seconds=raw_streaming.get(
+            "trigger_interval_seconds",
+            defaults.trigger_interval_seconds,
+        ),
+        starting_offsets=raw_streaming.get(
+            "starting_offsets",
+            defaults.starting_offsets,
+        ),
+    )
+
+
 def load_config(
     env_file: str | Path | None = None,
     config_path: str | Path | None = None,
@@ -413,6 +466,7 @@ def load_config(
     raw_model = raw.get("model") or {}
     raw_kafka = _mapping_section(raw, "kafka")
     raw_replay = _mapping_section(raw, "replay")
+    raw_streaming = _mapping_section(raw, "streaming")
     split = _validate_split(
         SplitConfig(
             seed=int(overrides.get("SPLIT_SEED", raw_split["seed"])),
@@ -456,4 +510,5 @@ def load_config(
         model=_load_model_config(raw_model),
         kafka=_load_kafka_config(raw_kafka, overrides),
         replay=_load_replay_config(raw_replay),
+        streaming=_load_streaming_config(raw_streaming),
     )

@@ -1,8 +1,14 @@
 from __future__ import annotations
 
+import re
+from pathlib import Path
+from types import SimpleNamespace
+
 import pytest
 from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import functions as F
 
+import credit_default.mysql_io as mysql_io
 from credit_default.config import MySQLConfig
 from credit_default.mysql_io import (
     jdbc_options,
@@ -10,6 +16,11 @@ from credit_default.mysql_io import (
     read_table,
     validate_table_name,
     write_dataframe,
+)
+from credit_default.schemas import (
+    PREDICTION_MESSAGE_COLUMNS,
+    PREDICTION_MESSAGE_SCHEMA,
+    PREDICTION_MESSAGE_SCHEMA_VERSION,
 )
 
 
@@ -73,3 +84,259 @@ def test_jdbc_read_and_write_reject_unsafe_table_names(
         write_dataframe(empty, table_name, "overwrite", _mysql_config())
     with pytest.raises(ValueError, match="table_name"):
         read_table(spark, table_name, _mysql_config())
+
+
+def _extract_table_ddl(schema_sql: str, table_name: str) -> str:
+    match = re.search(
+        rf"CREATE TABLE IF NOT EXISTS\s+{re.escape(table_name)}\s*\((.*?)\);",
+        schema_sql,
+        flags=re.DOTALL,
+    )
+    assert match is not None, f"missing DDL for {table_name}"
+    return match.group(1)
+
+
+def test_stream_prediction_tables_follow_contract_and_business_key() -> None:
+    schema_sql = (Path(__file__).resolve().parents[1] / "sql" / "schema.sql").read_text(
+        encoding="utf-8"
+    )
+    predictions_ddl = _extract_table_ddl(schema_sql, "stream_predictions")
+    stage_ddl = _extract_table_ddl(schema_sql, "stream_predictions_stage")
+
+    for column in PREDICTION_MESSAGE_COLUMNS:
+        assert re.search(rf"`?{re.escape(column)}`?\s+", predictions_ddl)
+        assert re.search(rf"`?{re.escape(column)}`?\s+", stage_ddl)
+    for time_column in ("event_time", "ingest_time", "prediction_time"):
+        assert re.search(
+            rf"{time_column}\s+VARCHAR\(40\)\s+NOT NULL",
+            predictions_ddl,
+        )
+        assert re.search(
+            rf"{time_column}\s+VARCHAR\(40\)\s+NOT NULL",
+            stage_ddl,
+        )
+    assert re.search(
+        r"PRIMARY KEY\s*\(\s*application_id\s*,\s*model_version\s*\)",
+        predictions_ddl,
+    )
+    assert "PRIMARY KEY" not in stage_ddl.upper()
+    assert "UNIQUE" not in stage_ddl.upper()
+
+
+@pytest.mark.parametrize("case", ["missing", "extra", "reordered"])
+def test_write_stream_predictions_rejects_non_contract_columns(
+    spark: SparkSession,
+    monkeypatch: pytest.MonkeyPatch,
+    case: str,
+) -> None:
+    base = spark.createDataFrame([], PREDICTION_MESSAGE_SCHEMA)
+    if case == "missing":
+        frame = base.drop("model_version")
+    elif case == "extra":
+        frame = base.withColumn("_debug", F.lit("must-not-store"))
+    else:
+        frame = base.select("risk_band", *PREDICTION_MESSAGE_COLUMNS[:-1])
+
+    def fail_write(*args: object, **kwargs: object) -> None:
+        raise AssertionError("invalid prediction schema must not reach JDBC")
+
+    monkeypatch.setattr(mysql_io, "write_dataframe", fail_write)
+    with pytest.raises(ValueError, match="PREDICTION_MESSAGE"):
+        mysql_io.write_stream_predictions(frame, _mysql_config())
+
+
+def _prediction_row(
+    application_id: str,
+    model_version: str,
+    *,
+    event_time: str,
+    ingest_time: str,
+    prediction_time: str,
+    probability: float,
+) -> tuple[object, ...]:
+    return (
+        PREDICTION_MESSAGE_SCHEMA_VERSION,
+        application_id,
+        event_time,
+        ingest_time,
+        prediction_time,
+        probability,
+        int(probability >= 0.67),
+        "HIGH" if probability >= 0.67 else "MEDIUM",
+        model_version,
+    )
+
+
+def test_write_stream_predictions_deduplicates_before_stage_and_merges_once(
+    spark: SparkSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = [
+        _prediction_row(
+            "app-a",
+            "v1",
+            event_time="2026-12-15T10:00:00.000+08:00",
+            ingest_time="2026-12-15T10:02:00.000+08:00",
+            prediction_time="2026-12-15T10:05:00.000+08:00",
+            probability=0.61,
+        ),
+        _prediction_row(
+            "app-a",
+            "v1",
+            event_time="2026-12-15T10:00:00.000+08:00",
+            ingest_time="2026-12-15T10:01:00.000+08:00",
+            prediction_time="2026-12-15T10:05:00.000+08:00",
+            probability=0.62,
+        ),
+        _prediction_row(
+            "app-a",
+            "v1",
+            event_time="2026-12-15T10:01:00.000+08:00",
+            ingest_time="2026-12-15T10:00:00.000+08:00",
+            prediction_time="2026-12-15T10:00:00.000+08:00",
+            probability=0.63,
+        ),
+        _prediction_row(
+            "app-a",
+            "v2",
+            event_time="2026-12-15T10:01:00.000+08:00",
+            ingest_time="2026-12-15T10:02:00.000+08:00",
+            prediction_time="2026-12-15T10:03:00.000+08:00",
+            probability=0.64,
+        ),
+        _prediction_row(
+            "app-b",
+            "v1",
+            event_time="2026-12-15T10:02:00.000+08:00",
+            ingest_time="2026-12-15T10:03:00.000+08:00",
+            prediction_time="2026-12-15T10:04:00.000+08:00",
+            probability=0.65,
+        ),
+        _prediction_row(
+            "app-c",
+            "v1",
+            event_time="2026-12-15T10:00:00.000+08:00",
+            ingest_time="2026-12-15T10:01:00.000+08:00",
+            prediction_time="2026-12-15T10:03:00.000+08:00",
+            probability=0.66,
+        ),
+        _prediction_row(
+            "app-c",
+            "v1",
+            event_time="2026-12-15T10:00:00.000+08:00",
+            ingest_time="2026-12-15T10:01:00.000+08:00",
+            prediction_time="2026-12-15T10:02:00.000+08:00",
+            probability=0.67,
+        ),
+    ]
+    frame = spark.createDataFrame(rows, schema=PREDICTION_MESSAGE_SCHEMA)
+    config = _mysql_config(password="secret")
+    calls: list[str] = []
+    captured: dict[str, object] = {}
+
+    def fake_write(
+        df: DataFrame,
+        table_name: str,
+        mode: str,
+        actual_config: MySQLConfig,
+    ) -> None:
+        calls.append("stage")
+        captured["columns"] = df.columns
+        captured["rows"] = df.orderBy("application_id", "model_version").collect()
+        captured["table_name"] = table_name
+        captured["mode"] = mode
+        captured["config"] = actual_config
+
+    def fake_execute(actual_spark: SparkSession, actual_config: MySQLConfig) -> int:
+        calls.append("merge")
+        captured["execute_spark"] = actual_spark
+        captured["execute_config"] = actual_config
+        return 2
+
+    monkeypatch.setattr(mysql_io, "write_dataframe", fake_write)
+    monkeypatch.setattr(mysql_io, "_execute_insert_ignore", fake_execute)
+
+    inserted = mysql_io.write_stream_predictions(frame, config)
+
+    assert inserted == 2
+    assert calls == ["stage", "merge"]
+    assert captured["columns"] == list(PREDICTION_MESSAGE_COLUMNS)
+    assert captured["table_name"] == "stream_predictions_stage"
+    assert captured["mode"] == "overwrite"
+    assert captured["config"] is config
+    assert captured["execute_spark"] is frame.sparkSession
+    assert captured["execute_config"] is config
+    stage_rows = captured["rows"]
+    assert isinstance(stage_rows, list)
+    selected = {(row.application_id, row.model_version): row for row in stage_rows}
+    assert set(selected) == {
+        ("app-a", "v1"),
+        ("app-a", "v2"),
+        ("app-b", "v1"),
+        ("app-c", "v1"),
+    }
+    assert selected[("app-a", "v1")].probability_default == pytest.approx(0.62)
+    assert selected[("app-a", "v2")].probability_default == pytest.approx(0.64)
+    assert selected[("app-b", "v1")].probability_default == pytest.approx(0.65)
+    assert selected[("app-c", "v1")].probability_default == pytest.approx(0.67)
+
+
+def test_stream_prediction_merge_sql_is_insert_ignore_over_contract_columns() -> None:
+    sql = mysql_io._STREAM_PREDICTION_INSERT_SQL
+
+    assert sql.startswith("INSERT IGNORE INTO stream_predictions")
+    assert "FROM stream_predictions_stage" in sql
+    for column in PREDICTION_MESSAGE_COLUMNS:
+        assert sql.count(column) >= 2
+
+
+def test_execute_insert_ignore_uses_jdbc_driver_and_returns_update_count(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    config = _mysql_config(password="secret")
+    calls: dict[str, object] = {}
+
+    class FakeStatement:
+        def executeUpdate(self, sql: str) -> int:
+            calls["sql"] = sql
+            return 7
+
+        def close(self) -> None:
+            calls["statement_closed"] = True
+
+    class FakeConnection:
+        def createStatement(self) -> FakeStatement:
+            return FakeStatement()
+
+        def close(self) -> None:
+            calls["connection_closed"] = True
+
+    class FakeDriverManager:
+        @staticmethod
+        def getConnection(url: str, user: str, password: str) -> FakeConnection:
+            calls["connection"] = (url, user, password)
+            return FakeConnection()
+
+    class FakeClass:
+        @staticmethod
+        def forName(name: str) -> None:
+            calls["driver"] = name
+
+    fake_jvm = SimpleNamespace(
+        java=SimpleNamespace(
+            lang=SimpleNamespace(Class=FakeClass),
+            sql=SimpleNamespace(DriverManager=FakeDriverManager()),
+        )
+    )
+    fake_spark = SimpleNamespace(sparkContext=SimpleNamespace(_jvm=fake_jvm))
+
+    result = mysql_io._execute_insert_ignore(fake_spark, config)  # type: ignore[arg-type]
+
+    assert result == 7
+    assert calls["driver"] == mysql_io.JDBC_DRIVER
+    assert calls["connection"] == (jdbc_url(config), "credit_user", "secret")
+    assert "secret" not in str(calls["connection"][0])
+    assert calls["sql"] == mysql_io._STREAM_PREDICTION_INSERT_SQL
+    assert calls["statement_closed"] is True
+    assert calls["connection_closed"] is True
+    assert "secret" not in capsys.readouterr().out

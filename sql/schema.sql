@@ -66,3 +66,29 @@ CREATE TABLE IF NOT EXISTS model_comparison (
   trained_at VARCHAR(40) NOT NULL,
   PRIMARY KEY (model_name, evaluation_split)
 );
+
+
+CREATE TABLE IF NOT EXISTS stream_predictions (
+  schema_version VARCHAR(32) NOT NULL,
+  application_id VARCHAR(128) NOT NULL,
+  event_time VARCHAR(40) NOT NULL,
+  ingest_time VARCHAR(40) NOT NULL,
+  prediction_time VARCHAR(40) NOT NULL,
+  probability_default DOUBLE NOT NULL,
+  prediction TINYINT NOT NULL,
+  risk_band VARCHAR(16) NOT NULL,
+  model_version VARCHAR(64) NOT NULL,
+  PRIMARY KEY (application_id, model_version)
+);
+
+CREATE TABLE IF NOT EXISTS stream_predictions_stage (
+  schema_version VARCHAR(32) NOT NULL,
+  application_id VARCHAR(128) NOT NULL,
+  event_time VARCHAR(40) NOT NULL,
+  ingest_time VARCHAR(40) NOT NULL,
+  prediction_time VARCHAR(40) NOT NULL,
+  probability_default DOUBLE NOT NULL,
+  prediction TINYINT NOT NULL,
+  risk_band VARCHAR(16) NOT NULL,
+  model_version VARCHAR(64) NOT NULL
+);

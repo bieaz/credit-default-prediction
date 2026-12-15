@@ -47,3 +47,8 @@ replay:
   late_event_delay_seconds: 120
   random_seed: 20261213
   rate_per_second: 0.0
+
+streaming:
+  checkpoint_path: data/checkpoints/stream_predictions
+  trigger_interval_seconds: 5
+  starting_offsets: earliest

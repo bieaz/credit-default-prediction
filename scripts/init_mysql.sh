@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create the database and six fixed S2/S3 tables idempotently.
+# Create the database and eight fixed S2/S3/S5 tables idempotently.
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -51,11 +51,13 @@ for table in \
   eda_default_rate_by_age \
   eda_default_rate_by_delinquency \
   eda_missing_income_analysis \
-  model_comparison; do
+  model_comparison \
+  stream_predictions \
+  stream_predictions_stage; do
   grep -Fxq "$table" <<< "$existing_tables" || {
     printf '缺少 MySQL 表: %s\n' "$table" >&2
     exit 1
   }
 done
 
-printf 'MySQL 数据库 %s 和 6 张表已就绪\n' "$MYSQL_DATABASE"
+printf 'MySQL 数据库 %s 和 8 张表已就绪\n' "$MYSQL_DATABASE"

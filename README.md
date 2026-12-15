@@ -9,7 +9,7 @@
 - MySQL：保存 EDA、模型评估、预测和窗口结果；
 - Dashboard：以轻量图表展示实时推理结果。
 
-当前处于 **S4 模拟流与 Kafka** 阶段，已完成 Kafka connector 的 YARN 冒烟、无标签测试集回放生产者、topic 幂等初始化与真实 Kafka 验证，等待用户验收；S5 在线推理尚未开始。
+当前处于 **S5 在线推理** 阶段，S4 模拟流与 Kafka 已于 2026-12-15 经用户验收完成；S5 正在实现并验证在线推理、MySQL 幂等写入、prediction topic 发布与 checkpoint 恢复。
 
 ## 技术栈
 
@@ -222,6 +222,40 @@ S4 消息和指标口径：
 - S4 不加载模型、不写 MySQL、不向 `credit_predictions` 发布预测消息。
 
 实现与验证记录见 `docs/dev-log/2026-12-15-S4-kafka-replay.md` 和 `reports/s4/experiment-report-outline.md`。
+
+## S5 在线推理运行
+
+S5 消费 Kafka 原始 `s4-v1` 事件，加载 S3 保存的完整 `PipelineModel`，按元数据阈值分类并输出固定风险等级，将严格 9 字段预测记录幂等写入 MySQL `stream_predictions`，再发布到 prediction topic。运行前先确认 `bash scripts/cluster.sh status` 五项均为 OK，并确认 S3 模型目录、Kafka topic 和 MySQL 预测表已就绪。
+
+local 单次运行（`--once` 使用 `availableNow` 处理当前可用微批后退出）：
+
+```bash
+bash scripts/run_stream.sh configs/local.yaml --once
+```
+
+YARN 单次运行：
+
+```bash
+bash scripts/run_stream.sh configs/yarn.yaml --once
+```
+
+持续运行 local 流任务时省略 `--once`：
+
+```bash
+bash scripts/run_stream.sh configs/local.yaml
+```
+
+脚本支持透传 `--checkpoint-path PATH` 和 `--starting-offsets earliest|latest`。运行前会校验参数、配置和 checkpoint；参数或配置错误退出 `2`，运行失败退出 `1`，用户中断退出 `130`，成功退出 `0`。
+
+checkpoint 复用规则：
+
+- 同一 checkpoint 再次启动时只处理 checkpoint 之后的新 Kafka offset，不会重复消费旧批次；
+- 脚本不会自动删除、清空或重置 checkpoint，也不会修改或重建 Kafka topic；
+- 需要从头重放时应显式选择新的 `--checkpoint-path`；循环回放即使重复发布 prediction topic 消息，MySQL 也按 `(application_id, model_version)` 保持幂等，不新增重复行。
+
+MySQL 的 `stream_predictions_stage` 只允许单个 S5 流查询写入；不要对同一个 MySQL 数据库并发运行多个 S5 流查询，以免批次级 staging 覆盖互相干扰。
+
+实现与验证记录见 `docs/dev-log/2026-12-15-S5-online-inference.md` 和 `reports/s5/experiment-report-outline.md`。
 
 ## 文档入口
 

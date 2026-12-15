@@ -294,7 +294,7 @@ def test_invalid_model_config_raises_value_error(tmp_path, field_name, value):
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
-from credit_default.config import KafkaConfig, ReplayConfig
+from credit_default.config import KafkaConfig, ReplayConfig, StreamingConfig
 
 
 def _write_config_with_section(path: Path, section: str, body: str) -> Path:
@@ -326,6 +326,18 @@ def test_kafka_and_replay_config_defaults_are_backward_compatible(tmp_path):
     assert config.replay.rate_per_second == pytest.approx(0.0)
 
 
+def test_streaming_config_defaults_are_backward_compatible(tmp_path):
+    config = load_config(
+        config_path=_write_config(tmp_path / "legacy.yaml"),
+        environ={},
+    )
+
+    assert config.streaming == StreamingConfig()
+    assert config.streaming.checkpoint_path == "data/checkpoints/stream_predictions"
+    assert config.streaming.trigger_interval_seconds == 5
+    assert config.streaming.starting_offsets == "earliest"
+
+
 def test_kafka_env_overrides_yaml_topics():
     config = load_config(
         config_path="configs/local.yaml",
@@ -347,6 +359,72 @@ def test_local_and_yarn_configs_load_identical_s4_sections():
     yarn = load_config(config_path="configs/yarn.yaml", environ={})
     assert local.kafka == yarn.kafka
     assert local.replay == yarn.replay
+
+
+def test_local_and_yarn_configs_load_identical_streaming_sections():
+    local = load_config(config_path="configs/local.yaml", environ={})
+    yarn = load_config(config_path="configs/yarn.yaml", environ={})
+
+    assert local.streaming == yarn.streaming
+    assert local.streaming == StreamingConfig()
+
+
+def test_streaming_yaml_section_is_parsed_and_validated(tmp_path):
+    path = _write_config_with_section(
+        tmp_path / "streaming.yaml",
+        "streaming",
+        "  checkpoint_path: hdfs://localhost:9000/data/checkpoints/s5_custom\n"
+        "  trigger_interval_seconds: 15\n"
+        "  starting_offsets: latest\n",
+    )
+
+    config = load_config(config_path=path, environ={})
+
+    assert config.streaming.checkpoint_path == (
+        "hdfs://localhost:9000/data/checkpoints/s5_custom"
+    )
+    assert config.streaming.trigger_interval_seconds == 15
+    assert config.streaming.starting_offsets == "latest"
+
+
+@pytest.mark.parametrize(
+    ("field_name", "value"),
+    [
+        ("checkpoint_path", ""),
+        ("checkpoint_path", "   "),
+        ("checkpoint_path", " data/checkpoints/s5"),
+        ("checkpoint_path", "data/checkpoints/s5 "),
+        ("checkpoint_path", "."),
+        ("checkpoint_path", ".."),
+        ("checkpoint_path", "data/../checkpoints/s5"),
+        ("checkpoint_path", "data/checkpoints/\x00s5"),
+        ("checkpoint_path", None),
+        ("trigger_interval_seconds", 0),
+        ("trigger_interval_seconds", -1),
+        ("trigger_interval_seconds", True),
+        ("trigger_interval_seconds", 1.5),
+        ("trigger_interval_seconds", "5"),
+        ("starting_offsets", ""),
+        ("starting_offsets", "beginning"),
+        ("starting_offsets", "Earliest"),
+        ("starting_offsets", None),
+    ],
+)
+def test_invalid_streaming_configuration_raises_value_error(field_name, value):
+    with pytest.raises(ValueError):
+        replace(StreamingConfig(), **{field_name: value})
+
+
+def test_invalid_streaming_yaml_types_raise_value_error(tmp_path):
+    path = _write_config_with_section(
+        tmp_path / "invalid-streaming.yaml",
+        "streaming",
+        "  checkpoint_path: data/checkpoints/s5\n"
+        "  trigger_interval_seconds: true\n",
+    )
+
+    with pytest.raises(ValueError):
+        load_config(config_path=path, environ={})
 
 
 def test_s4_yaml_sections_are_parsed_and_validated(tmp_path):
