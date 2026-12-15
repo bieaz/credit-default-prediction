@@ -144,8 +144,9 @@ data/cleaned/applications/                 # 本地清洗 Parquet（YARN 模式�
 reports/s2/eda_summary.json                # 5 张 EDA 聚合表
 reports/figures/s2/*.png                   # 4 张 EDA 图
 MySQL credit_default.eda_*                 # 5 张 EDA 表
-reports/s2/evidence/                       # 命令日志、复现说明和报告证据索引
 ```
+
+实验报告提纲见 `reports/s2/experiment-report-outline.md`；开发过程记录见 `docs/dev-log/2026-12-14-S2-cleaning-eda.md`。
 
 JDBC 回读验证：
 
@@ -161,7 +162,7 @@ bash tests/test_cluster_script.sh
 git diff --check
 ```
 
-清洗规则、固定分桶和 EDA 口径见 `docs/data/credit-default-data.md`；实验报告截图与复现步骤见 `reports/s2/evidence/README.md`。
+清洗规则、固定分桶和 EDA 口径见 `docs/data/credit-default-data.md`；实验报告提纲见 `reports/s2/experiment-report-outline.md`，开发过程记录见 `docs/dev-log/2026-12-14-S2-cleaning-eda.md`。
 
 ## 文档入口
 
@@ -171,4 +172,4 @@ git diff --check
 2. `docs/dev-log/INDEX.md`
 3. `docs/superpowers/specs/2026-12-12-credit-default-spark-framework-design.md`
 4. `docs/superpowers/plans/2026-12-12-credit-default-master-roadmap.md`
-5. 当前阶段计划、`reports/s2/evidence/README.md` 与 `docs/learning/questions/README.md`
+5. 当前阶段计划、对应阶段实验报告提纲与 `docs/learning/questions/README.md`

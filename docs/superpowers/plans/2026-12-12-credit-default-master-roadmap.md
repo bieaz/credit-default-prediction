@@ -270,7 +270,7 @@ docs/learning/report.md
 
 - Kafka → Spark → MySQL → 图表链路连续可见；
 - 修改参数后可以重跑；
-- 关键截图和录屏证据保存。
+- 关键运行记录和演示流程保存。
 
 ### S8 交付材料
 

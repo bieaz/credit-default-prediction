@@ -28,11 +28,16 @@ tables=(
   eda_default_rate_by_age
   eda_default_rate_by_delinquency
   eda_missing_income_analysis
+  model_comparison
 )
 for table in "${tables[@]}"; do
   grep -Eq "CREATE TABLE IF NOT EXISTS[[:space:]]+${table}[[:space:]]*\(" sql/schema.sql \
     || fail "missing DDL for $table"
 done
+grep -Fq "model_comparison" scripts/init_mysql.sh \
+  || fail "init_mysql.sh must verify model_comparison"
+grep -Fq "6 张表" scripts/init_mysql.sh \
+  || fail "init_mysql.sh completion message must report 6 tables"
 
 git check-ignore -q lib/jdbc/mysql-connector-j-8.4.0.jar \
   || fail "JDBC JAR must be ignored"

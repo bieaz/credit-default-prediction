@@ -17,3 +17,17 @@ mysql:
   port: 3306
   database: credit_default
   user: credit_user
+
+model:
+  model_version: s3-v1
+  output_dir: models/best_pipeline_model
+  utilization_cap: 1.3836
+  debt_ratio_cap: 6178.0
+  validation_min_recall: 0.60
+  threshold_step: 0.01
+  lr_reg_param: 0.01
+  lr_max_iter: 100
+  gbt_max_depth: 5
+  gbt_max_iter: 50
+  gbt_step_size: 0.1
+  seed: 42

@@ -1,0 +1,103 @@
+{
+  "best_model_name": "gbt_weighted",
+  "candidate_validation": {
+    "gbt_unweighted": {
+      "accuracy": 0.8807784804489178,
+      "auc": 0.8588103199009087,
+      "f1": 0.411001100110011,
+      "fn": 583,
+      "fp": 2094,
+      "ks": 0.5706360378180717,
+      "precision": 0.3084544253632761,
+      "recall": 0.6156888595912986,
+      "threshold": 0.12,
+      "tn": 18843,
+      "tp": 934
+    },
+    "gbt_weighted": {
+      "accuracy": 0.8832724681571212,
+      "auc": 0.8612743305724689,
+      "f1": 0.41272686533721714,
+      "fn": 596,
+      "fp": 2025,
+      "ks": 0.5664848706901695,
+      "precision": 0.31262729124236255,
+      "recall": 0.6071193144363876,
+      "threshold": 0.67,
+      "tn": 18912,
+      "tp": 921
+    },
+    "lr_unweighted": {
+      "accuracy": 0.8658590896944866,
+      "auc": 0.8487231005884528,
+      "f1": 0.38480392156862747,
+      "fn": 575,
+      "fp": 2437,
+      "ks": 0.5459269795449065,
+      "precision": 0.27878070435039953,
+      "recall": 0.6209624258404747,
+      "threshold": 0.1,
+      "tn": 18500,
+      "tp": 942
+    },
+    "lr_weighted": {
+      "accuracy": 0.8767702859178765,
+      "auc": 0.8515427155371378,
+      "f1": 0.40017342293518315,
+      "fn": 594,
+      "fp": 2173,
+      "ks": 0.5557952068214562,
+      "precision": 0.2981266149870801,
+      "recall": 0.6084377059986816,
+      "threshold": 0.62,
+      "tn": 18764,
+      "tp": 923
+    }
+  },
+  "decision_threshold": 0.67,
+  "imbalance_strategy": "class_weight",
+  "metadata_path": "/home/bieaz/credit-default-prediction/models/best_pipeline_model/metadata.json",
+  "model_dir": "/home/bieaz/credit-default-prediction/models/best_pipeline_model/pipeline_model",
+  "model_type": "gbt_classifier",
+  "model_version": "s3-v1",
+  "mysql_readback_count": 5,
+  "positive_rate": 0.06674314119109072,
+  "reload_verification": {
+    "compared_count": 22327,
+    "default_prediction_mismatches": 0,
+    "max_probability_diff": 0.0,
+    "threshold_prediction_mismatches": 0
+  },
+  "spark_version": "3.5.1",
+  "summary_path": "reports/s3/model_summary.json",
+  "test_count": 22327,
+  "test_metrics": {
+    "accuracy": 0.8798763828548394,
+    "auc": 0.8584926927081693,
+    "f1": 0.4087301587301587,
+    "fn": 583,
+    "fp": 2099,
+    "ks": 0.5667247572427909,
+    "precision": 0.306345009914078,
+    "recall": 0.6139072847682119,
+    "threshold": 0.67,
+    "tn": 18718,
+    "tp": 927
+  },
+  "train_count": 104610,
+  "trained_at": "2026-12-15T11:56:34+00:00",
+  "validation_count": 22454,
+  "validation_metrics": {
+    "accuracy": 0.8832724681571212,
+    "auc": 0.8612743305724689,
+    "f1": 0.41272686533721714,
+    "fn": 596,
+    "fp": 2025,
+    "ks": 0.5664848706901695,
+    "precision": 0.31262729124236255,
+    "recall": 0.6071193144363876,
+    "threshold": 0.67,
+    "tn": 18912,
+    "tp": 921
+  }
+}

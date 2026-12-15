@@ -47,6 +47,22 @@ class MySQLConfig:
 
 
 @dataclass(frozen=True)
+class ModelConfig:
+    model_version: str
+    output_dir: Path
+    utilization_cap: float
+    debt_ratio_cap: float
+    validation_min_recall: float
+    threshold_step: float
+    lr_reg_param: float
+    lr_max_iter: int
+    gbt_max_depth: int
+    gbt_max_iter: int
+    gbt_step_size: float
+    seed: int
+
+
+@dataclass(frozen=True)
 class AppConfig:
     app_env: str
     project_root: Path
@@ -57,6 +73,7 @@ class AppConfig:
     replay_data_path: str
     split: SplitConfig
     mysql: MySQLConfig
+    model: ModelConfig
 
 
 def mysql_environ(environ: Mapping[str, str]) -> dict[str, str]:
@@ -99,6 +116,64 @@ def _as_resource_uri(value: object) -> str:
     return path.resolve().as_uri()
 
 
+def _finite_float(value: object, field_name: str) -> float:
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"model.{field_name} must be finite")
+    return result
+
+
+def _positive_int(value: object, field_name: str) -> int:
+    result = int(value)
+    if result <= 0:
+        raise ValueError(f"model.{field_name} must be positive")
+    return result
+
+
+def _load_model_config(raw_model: Mapping[str, object]) -> ModelConfig:
+    output_dir_raw = str(raw_model.get("output_dir", "models/best_pipeline_model"))
+    output_dir = Path(output_dir_raw).expanduser()
+    if not output_dir.is_absolute():
+        output_dir = PROJECT_ROOT / output_dir
+    model = ModelConfig(
+        model_version=str(raw_model.get("model_version", "s3-v1")),
+        output_dir=output_dir.resolve(),
+        utilization_cap=_finite_float(
+            raw_model.get("utilization_cap", 1.3836), "utilization_cap"
+        ),
+        debt_ratio_cap=_finite_float(
+            raw_model.get("debt_ratio_cap", 6178.0), "debt_ratio_cap"
+        ),
+        validation_min_recall=_finite_float(
+            raw_model.get("validation_min_recall", 0.60), "validation_min_recall"
+        ),
+        threshold_step=_finite_float(
+            raw_model.get("threshold_step", 0.01), "threshold_step"
+        ),
+        lr_reg_param=_finite_float(raw_model.get("lr_reg_param", 0.01), "lr_reg_param"),
+        lr_max_iter=_positive_int(raw_model.get("lr_max_iter", 100), "lr_max_iter"),
+        gbt_max_depth=_positive_int(
+            raw_model.get("gbt_max_depth", 5), "gbt_max_depth"
+        ),
+        gbt_max_iter=_positive_int(raw_model.get("gbt_max_iter", 50), "gbt_max_iter"),
+        gbt_step_size=_finite_float(raw_model.get("gbt_step_size", 0.1), "gbt_step_size"),
+        seed=int(raw_model.get("seed", 42)),
+    )
+    if model.utilization_cap <= 0:
+        raise ValueError("model.utilization_cap must be greater than 0")
+    if model.debt_ratio_cap <= 0:
+        raise ValueError("model.debt_ratio_cap must be greater than 0")
+    if not 0 < model.validation_min_recall < 1:
+        raise ValueError("model.validation_min_recall must be between 0 and 1")
+    if not 0 < model.threshold_step <= 1:
+        raise ValueError("model.threshold_step must be in (0, 1]")
+    if model.lr_reg_param < 0:
+        raise ValueError("model.lr_reg_param must be non-negative")
+    if not 0 < model.gbt_step_size <= 1:
+        raise ValueError("model.gbt_step_size must be in (0, 1]")
+    return model
+
+
 def _validate_split(split: SplitConfig) -> SplitConfig:
     ratios = (split.train_ratio, split.validation_ratio, split.test_ratio)
     if any(ratio <= 0 for ratio in ratios):
@@ -137,6 +212,7 @@ def load_config(
     raw_paths = raw["paths"]
     raw_split = raw["split"]
     raw_mysql = raw.get("mysql") or {}
+    raw_model = raw.get("model") or {}
     split = _validate_split(
         SplitConfig(
             seed=int(overrides.get("SPLIT_SEED", raw_split["seed"])),
@@ -177,4 +253,5 @@ def load_config(
             user=str(overrides.get("MYSQL_USER", raw_mysql.get("user", "credit_user"))),
             password=str(overrides.get("MYSQL_PASSWORD", "")),
         ),
+        model=_load_model_config(raw_model),
     )

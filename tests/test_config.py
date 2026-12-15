@@ -204,3 +204,88 @@ def test_project_root_can_be_overridden_for_zip_clients(tmp_path):
     )
 
     assert result.stdout.strip() == str(tmp_path.resolve())
+
+
+def _write_model_config(path: Path, model_yaml: str) -> Path:
+    base = _write_config(path).read_text(encoding="utf-8")
+    path.write_text(f"{base}\nmodel:\n{model_yaml}", encoding="utf-8")
+    return path
+
+
+def test_model_config_defaults_keep_legacy_yaml_compatible(tmp_path):
+    config = load_config(
+        config_path=_write_config(tmp_path / "legacy.yaml"),
+        environ={},
+    )
+
+    assert config.model.model_version == "s3-v1"
+    assert config.model.output_dir == PROJECT_ROOT / "models" / "best_pipeline_model"
+    assert config.model.utilization_cap == pytest.approx(1.3836)
+    assert config.model.debt_ratio_cap == pytest.approx(6178.0)
+    assert config.model.validation_min_recall == pytest.approx(0.60)
+    assert config.model.threshold_step == pytest.approx(0.01)
+    assert config.model.lr_reg_param == pytest.approx(0.01)
+    assert config.model.lr_max_iter == 100
+    assert config.model.gbt_max_depth == 5
+    assert config.model.gbt_max_iter == 50
+    assert config.model.gbt_step_size == pytest.approx(0.1)
+    assert config.model.seed == 42
+
+
+def test_local_and_yarn_configs_load_explicit_model_section():
+    local = load_config(
+        config_path=PROJECT_ROOT / "configs" / "local.yaml",
+        environ={},
+    )
+    yarn = load_config(
+        config_path=PROJECT_ROOT / "configs" / "yarn.yaml",
+        environ={},
+    )
+
+    assert local.model == yarn.model
+    assert local.model.output_dir.is_absolute()
+
+
+def test_model_config_relative_output_dir_resolves_under_project_root(tmp_path):
+    config_path = _write_model_config(
+        tmp_path / "relative.yaml",
+        "  output_dir: custom/models/best\n",
+    )
+
+    config = load_config(config_path=config_path, environ={})
+
+    assert config.model.output_dir == PROJECT_ROOT / "custom" / "models" / "best"
+    assert config.model.output_dir.is_absolute()
+
+
+@pytest.mark.parametrize(
+    ("field_name", "value"),
+    [
+        ("utilization_cap", ".nan"),
+        ("debt_ratio_cap", ".inf"),
+        ("validation_min_recall", "-.inf"),
+        ("threshold_step", ".nan"),
+        ("lr_reg_param", ".inf"),
+        ("gbt_step_size", ".nan"),
+        ("utilization_cap", "0"),
+        ("debt_ratio_cap", "-1.0"),
+        ("validation_min_recall", "0"),
+        ("validation_min_recall", "1"),
+        ("threshold_step", "0"),
+        ("threshold_step", "1.1"),
+        ("lr_reg_param", "-0.1"),
+        ("lr_max_iter", "0"),
+        ("gbt_max_depth", "0"),
+        ("gbt_max_iter", "-1"),
+        ("gbt_step_size", "0"),
+        ("gbt_step_size", "1.1"),
+    ],
+)
+def test_invalid_model_config_raises_value_error(tmp_path, field_name, value):
+    config_path = _write_model_config(
+        tmp_path / f"invalid-{field_name}.yaml",
+        f"  {field_name}: {value}\n",
+    )
+
+    with pytest.raises(ValueError):
+        load_config(config_path=config_path, environ={})

@@ -5,18 +5,18 @@
 ## 基本信息
 
 - 项目：基于 Spark 的信用卡违约风险预测与实时推理系统
-- 当前阶段：S2 清洗与 EDA
+- 当前阶段：S3 建模与对比
 - 阶段状态：待验收
 - 最后更新：2026-12-15
 - 当前开发模式：分阶段开发；一个阶段只维护一篇开发日志
+- 过程记录规则：开发过程写入阶段唯一开发日志；`reports/<stage>/` 的人工维护文件只保留 `experiment-report-outline.md`，不保存编号证据日志或截图
 - 技术方案：模块化批流一体方案 B
 - Git 当前分支：`main`
-- S2 隔离工作树：`.worktrees/s2-cleaning-eda`（已合并，保留工作树）
-- S2 基线提交：`8c84b09`
-- S2 实施提交：`cee59f2`（`s2-cleaning-eda`）
-- S2 提交状态：已按用户当次授权提交到 `s2-cleaning-eda`，并于 2026-12-15 合并到 `main`
-- S1 最终提交：`a77c1a0`
-- S1 已通过 fast-forward 合并到 `main`；当前无 Git remote，尚未推送
+- 当前 `HEAD`：`7725e69`（`merge: 合并 S2 清洗与 EDA 实现到主线`）
+- S3 当前改动状态：基于 `7725e69` 的未提交候选改动；未执行 `git commit`
+- S2 状态：2026-12-15 经用户明确验收完成；实现提交 `cee59f2` 已合并到 `main`，S2 日志已冻结
+- S1 最终提交：`a77c1a0`；S0/S1 均已验收完成
+- 当前无 Git remote，尚未推送
 
 ## 状态取值
 
@@ -28,115 +28,92 @@
 
 ## 当前阶段目标
 
-S2 建立信用卡申请数据的可复用清洗口径，生成可复核 Parquet、EDA 聚合表、图表和 MySQL 表，并用 Spark JDBC、本地 Spark 和 YARN 完成真实验证。
+S3 使用 Spark MLlib Pipeline 完成特征工程、类别不平衡策略对比、LR/GBT 四候选公平比较、验证集阈值与模型选择、内部测试集单次评估、完整 `PipelineModel` 保存与重载验证，并将 5 行对比结果写入和回读 MySQL，同时在本地 `local[2]` 与 Spark on YARN 上完成真实训练。
 
-S2 不包含：
+S3 不包含：
 
-- 特征工程、模型训练、模型保存或评估；
-- Kafka、Structured Streaming、Watermark 或 Dashboard；
+- Kafka、Structured Streaming、Watermark、在线推理或 Dashboard；
 - FastAPI、MLflow、Airflow、Docker 或监控增强；
-- 使用 `cs-test.csv` 进行监督 EDA、训练或调参。
+- 使用 `cs-test.csv` 参与训练、调参或评估；
+- 重新划分 S2 已持久化的 `dataset_split`；
+- 超参数搜索或概率校准扩展。
 
 ## 已完成
 
 - [x] S0 项目基线与环境，用户验收（2026-12-13）；
 - [x] S1 数据与 Schema，用户验收（2026-12-13）；
-- [x] S1 通过 fast-forward 合并到 `main`（2026-12-14）；
-- [x] S2 唯一实施计划和开发日志；
-- [x] 共享清洗 SQL、批处理去重、标签校验和异常标记；
-- [x] train-only 5 张 EDA 聚合表；
-- [x] `reports/s2/eda_summary.json` 和 4 张 EDA PNG；
-- [x] MySQL 配置、5 张 EDA 表、JDBC 写入和回读；
-- [x] 本地 `local[2]` 与 Spark on YARN 共用同一批处理代码；
-- [x] 真实训练集 150000 行清洗、划分、Parquet 和 EDA；
-- [x] 本地批处理、MySQL CLI、Spark JDBC 回读和 YARN 真实验证；
-- [x] 完整 pytest、Shell 契约测试、集群健康检查和差异检查；
-- [x] S2 证据索引、10 张日志渲染证据卡片、实验报告提纲；
-- [x] S2 状态统一为“待验收”；
-- [x] S2 实现提交 `cee59f2` 经复验后合并到 `main`（2026-12-15）。
+- [x] S2 清洗与 EDA，用户验收（2026-12-15）；实现提交 `cee59f2` 已合并到 `main`；
+- [x] S3 唯一实施计划、开发日志和实验报告提纲；
+- [x] `ModelConfig` 与本地/YARN 一致的固定训练配置；
+- [x] 14 个固定模型特征、共享预处理 SQL/Pipeline 与训练集拟合边界；
+- [x] 训练集类别权重 `total_count / (2 * class_count)`，不进入验证/测试/推理；
+- [x] AUC、KS、Accuracy、Precision、Recall、F1、混淆矩阵、阈值搜索与候选排序；
+- [x] LR/GBT 四个固定候选（未加权/类别权重）公平比较；
+- [x] 最佳 `PipelineModel`、完整 `metadata.json` 与重载一致性校验；
+- [x] `jobs/train_model.py` 与 `scripts/run_train.sh`；
+- [x] MySQL `model_comparison` 19 列表、5 行写入和 Spark JDBC 回读；
+- [x] 本地与 Spark on YARN 真实训练；
+- [x] 模型重载 22327 行核对，最大概率差 0.0，分类不一致 0；
+- [x] 最终 pytest、Shell 契约、Shell 语法、集群健康、差异和安全/忽略检查；
+- [x] 已删除旧约束遗留的 `reports/s2/evidence/` 与 `reports/s3/evidence/`（共 117 个文件，约 36 MB），并清理活跃文档引用；
+- [x] `reports/s3/experiment-report-outline.md`；
+- [x] S2 开发日志索引更新为“已完成”，S2 日志正文冻结；
+- [x] S3 状态统一为“待验收”。
 
 ## 未完成
 
-- [ ] S2 用户验收；
-- [ ] S3 特征工程与模型训练；
+- [ ] S3 用户验收；
+- [ ] S3 正式实验报告（按约定在用户验收并固定最终提交后撰写）；
+- [ ] S3 提交与推送（等待用户验收和当前对话中的明确提交授权；当前无 remote）；
 - [ ] S4—S8 后续阶段。
 
 ## 当前有效接口
 
-Schema 与读取：
+S2 已有的数据与配置基础：
 
-- `credit_default.schemas.RAW_CSV_SCHEMA`
-- `credit_default.schemas.RAW_COLUMNS`
-- `credit_default.schemas.FEATURE_COLUMNS`
-- `credit_default.schemas.ID_COLUMN`
-- `credit_default.schemas.LABEL_COLUMN`
+- `credit_default.schemas.RAW_CSV_SCHEMA`、`RAW_COLUMNS`、`FEATURE_COLUMNS`、`ID_COLUMN`、`LABEL_COLUMN`
 - `credit_default.data.read_raw_csv(spark, path, *, require_label)`
-
-配置：
-
-- `credit_default.config.AppConfig`
-- `credit_default.config.SplitConfig`
-- `credit_default.config.MySQLConfig`
-- `credit_default.config.load_config(env_file=None, config_path=None, environ=None)`
-- `credit_default.config.mysql_environ(environ)`
-- MySQL 密码仅从 `.env` 或进程环境读取，`repr` 中隐藏。
-
-清洗：
-
-- `credit_default.cleaning.build_cleaning_sql() -> str`
-- `credit_default.cleaning.clean_applications(df, *, require_label) -> DataFrame`
-- `credit_default.cleaning.summarize_cleaning(raw_df, cleaned_df) -> dict[str, object]`
-- 清洗标记：`age_out_of_range`、`invalid_monthly_income`、`invalid_revolving_utilization`、`has_special_past_due_code`
-- 批处理按排除 `row_id` 的全部业务字段去重，确定性保留最小 `row_id`；未来流式阶段只复用逐行清洗 SQL，不等同于批处理全局去重。
-
-划分与 EDA：
-
-- `credit_default.splitting.assign_dataset_split(df, split)`
-- `credit_default.splitting.split_dataframe(df, split)`
-- 固定 `seed=42`、`xxhash64(row_id, seed)`、10000 桶、70/15/15；
-- `credit_default.eda.EDA_TABLE_NAMES`
-- `credit_default.eda.build_eda_tables(df) -> dict[str, DataFrame]`
-- EDA 只统计 `dataset_split == "train"`；不读取 validation、内部 holdout test 或无标签 `cs-test.csv` 做监督分析。
-
-输出与 MySQL/JDBC：
-
-- `credit_default.eda_reporting.write_eda_outputs(tables, figure_dir, summary_path)`
-- `credit_default.mysql_io.write_dataframe(df, table_name, mode, config)`
-- `credit_default.mysql_io.read_table(spark, table_name, config)`
-- `jobs/batch_eda.py:run_batch(spark, config, cleaned_output=None, figure_dir=..., summary_path=...)`
+- `credit_default.config.AppConfig`、`SplitConfig`、`MySQLConfig`、`load_config()`、`mysql_environ()`
+- `credit_default.cleaning.build_cleaning_sql()`、`clean_applications()`、`summarize_cleaning()`
+- `credit_default.splitting.assign_dataset_split()`、`split_dataframe()`
+- `credit_default.eda.build_eda_tables()`、`credit_default.eda_reporting.write_eda_outputs()`
+- `credit_default.mysql_io.write_dataframe()`、`read_table()`
 - `scripts/run_batch_eda.sh [configs/local.yaml|configs/yarn.yaml]`
-- MySQL 物理表：`eda_column_profile`、`eda_default_rate_by_utilization`、`eda_default_rate_by_age`、`eda_default_rate_by_delinquency`、`eda_missing_income_analysis`。
 
-## 当前数据状态
+S3 新增/变更接口：
 
-- 原始训练集：150000 行，SHA-256 `1bd46da486a5708c58c7b01a034fae2a13b327f6f7b62ea7ba4fe3b5824b24ac`；
-- 原始测试集：101503 行，SHA-256 `bab363a2a807218d32a51f5fc9668b8be7977795065edd386abc8546abaa5b78`；
-- 测试标签：101503 行全部为空，`label_absent_by_design=true`；
-- 清洗前原始训练集：150000 行；
-- 清洗后：149391 行；
-- 移除完全重复业务副本：609 行；
-- 年龄异常标记：14 行；
-- 非正收入标记：1616 行；
-- 负循环授信利用率标记：0 行；
-- 特殊逾期编码 96/98 标记：225 行；
-- 清洗后内部划分训练/验证/测试合计：149391 行；EDA 使用 train 分区 104610 行；
-- 5 张 EDA 表行数：`column_profile=12`、`default_rate_by_utilization=8`、`default_rate_by_age=9`、`default_rate_by_delinquency=6`、`missing_income_analysis=3`；
-- 真实 EDA 汇总：`reports/s2/eda_summary.json`；
-- 真实 EDA 图：`reports/figures/s2/` 下 4 张 PNG；
-- 数据说明：`docs/data/credit-default-data.md`。
+- 配置：`credit_default.config.ModelConfig`，通过 `AppConfig.model` 访问；缺失 `model` 节时保持旧 YAML 兼容，非法值抛 `ValueError`；
+- 特征：`credit_default.features.MODEL_FEATURE_COLUMNS`、`IMPUTED_FEATURE_COLUMNS`、`build_feature_sql(config)`、`build_feature_stages(config)`；
+- 类别权重：`credit_default.imbalance.CLASS_WEIGHT_COLUMN`、`add_class_weights(train_df, label_column)`，只接受 `dataset_split == "train"`；
+- 评估：`BinaryMetrics`、`compute_auc()`、`compute_ks()`、`compute_binary_metrics()`、`select_threshold()`、`select_best_candidate()`、`collect_binary_scores()`、`evaluate_binary_model()`；
+- 候选训练：`credit_default.model_builder.CANDIDATE_NAMES`、`CandidateResult`、`ModelComparisonResult`、`build_classifier()`、`train_and_compare()`；
+- 产物：`credit_default.model_artifacts.PIPELINE_DIRNAME`、`METADATA_FILENAME`、`MODEL_COMPARISON_TABLE`、`MODEL_COMPARISON_COLUMNS`、`MODEL_COMPARISON_SCHEMA`、`build_model_metadata()`、`write_model_artifacts()`、`verify_reloaded_pipeline()`、`comparison_records()`；
+- 训练入口：`jobs.train_model.load_cleaned_splits()`、`run_training()`、`main()`；
+- 运行脚本：`scripts/run_train.sh [configs/local.yaml|configs/yarn.yaml]`；
+- MySQL 物理表：`model_comparison`，固定主键 `(model_name, evaluation_split)`，固定 5 行（4 条 validation 候选 + 1 条最佳 test 记录）；
+- 模型产物：`models/best_pipeline_model/pipeline_model/` 与 `models/best_pipeline_model/metadata.json`，大产物被 `.gitignore` 忽略。
 
-## 当前路径与产物
+关键固定边界：
 
-- 本地训练集：`file:///home/bieaz/credit-default-prediction/data/raw/give-me-some-credit/cs-training.csv`
-- 本地测试集：`file:///home/bieaz/credit-default-prediction/data/raw/give-me-some-credit/cs-test.csv`
-- HDFS 训练集：`hdfs://localhost:9000/data/give-me-some-credit/raw/cs-training.csv`
-- HDFS 测试集：`hdfs://localhost:9000/data/give-me-some-credit/raw/cs-test.csv`
-- 本地清洗后 Parquet：`data/cleaned/applications/`
-- HDFS 清洗后 Parquet：`/data/give-me-some-credit/cleaned/applications`，200 个 Parquet part 文件加 1 个 `_SUCCESS`
-- MySQL：`credit_default` 数据库下 5 张 `eda_*` 表，已由 Spark JDBC 写入并回读核对；
-- 证据目录：`reports/s2/evidence/`；
-- 报告提纲：`reports/s2/experiment-report-outline.md`；
-- 模型目录：尚未生成，计划在 S3。
+- 特征固定为 14 个，顺序固定，不包含 `row_id` 与 `SeriousDlqin2yrs`；
+- 共享预处理只在训练集拟合，验证/测试只执行 `transform()`；
+- 阈值网格为 `[0.00, 1.00]`、步长 `0.01`；先过滤验证 Recall ≥ 0.60，再优先 F1、Precision、较大阈值；
+- 最佳候选只依据验证集排序，内部测试集仅评估一次；
+- 类别权重只在训练集计算并附加到训练 DataFrame，不进入验证/测试/推理。
+
+## 当前数据与产物状态
+
+- 原始训练集：150000 行；S2 清洗后 149391 行；
+- 固定划分：`train=104610`、`validation=22454`、`test=22327`；
+- 训练集正类率：`0.06674314119109072`（正类 6982、负类 97628）；
+- 训练类别权重：正类 `7.491406473789745`、负类 `0.5357581841275044`；
+- HDFS 清洗输入：`hdfs://localhost:9000/data/give-me-some-credit/cleaned/applications`，200 个 Parquet part 文件 + 1 个 `_SUCCESS`；
+- MySQL：`credit_default` 数据库共 6 张表（5 张 S2 `eda_*` 表 + `model_comparison`）；`model_comparison` 当前 5 行，对应最后一次 YARN 训练；
+- 当前 `reports/s3/model_summary.json` 与 MySQL 内容对应最后一次 YARN 训练：最佳 `gbt_weighted`、阈值 0.67、测试 AUC `0.8584926927081693`；
+- 当前 `models/best_pipeline_model/` 为最后一次 YARN 运行结果：44 个文件、184326 bytes、`metadata.json` 3505 bytes；重载 22327 行最大概率差 0.0、分类不一致 0；
+- 本地训练结果记录在 S3 开发日志：最佳 `gbt_weighted`、阈值 0.68、测试 AUC `0.8590629252009072`；
+- S3 报告提纲：`reports/s3/experiment-report-outline.md`；运行摘要：`reports/s3/model_summary.json`；
+- S2 产物仍保留：`data/cleaned/applications`、`reports/s2/eda_summary.json`、`reports/figures/s2/*.png`。
 
 ## 环境状态
 
@@ -146,60 +123,61 @@ Schema 与读取：
 - Python：项目 `.venv` 为 3.11.18；
 - MySQL：8.4.10；
 - JDBC：MySQL Connector/J 8.4.0，SHA-256 `d77962877d010777cff997015da90ee689f0f4bb76848340e1488f2b83332af5`，JAR 不提交；
+- OS：Ubuntu 25.10 x86_64；
+- pytest：8.3.5；pandas：2.2.3；
 - 集群启动方式：用户手动执行 `bash scripts/cluster.sh start`，不要求 systemd 开机自启；
-- 最终证据采集时 HDFS、YARN、ZooKeeper、Kafka、MySQL 五项健康检查全部 OK。
-- 2026-12-15 已重新启动集群：Kafka 第 2 次重试后成功，最终五项健康检查全部 OK。
+- 2026-12-15 已启动集群：Kafka 首次等待超时、第 2 次重试成功；最终 HDFS、YARN、ZooKeeper、Kafka、MySQL 五项健康检查 OK。
 
-## 验证证据
+## 验证结果
 
-- 完整 Python 测试：`.venv/bin/python -m pytest -q` → `64 passed, 1 skipped, 122 warnings in 81.13s`，退出码 0；
-- JDBC 集成测试：`RUN_MYSQL_INTEGRATION=1 .venv/bin/python -m pytest tests/integration/test_s2_mysql.py -q` → `1 passed in 25.90s`，退出码 0；
-- 本地批处理：`bash scripts/run_batch_eda.sh configs/local.yaml` → 退出码 0，清洗后 149391 行，5 张 EDA 表 JDBC 回读一致；
-- YARN 批处理：`bash scripts/run_batch_eda.sh configs/yarn.yaml` → 退出码 0；Application `application_1797216724950_0002` 为 `FINISHED / SUCCEEDED`；
-- 集群健康：`bash scripts/cluster.sh status` → 五项 OK；
-- Shell 契约：`bash tests/test_cluster_script.sh`、`bash tests/test_mysql_scripts.sh`、`bash -n scripts/*.sh` → 全部退出码 0；
-- `git diff --check` → 无输出，退出码 0；
-- 证据索引：`reports/s2/evidence/README.md`；
-- 报告截图：`reports/s2/evidence/screenshots/01-cluster-status.png` 至 `10-environment.png`，均为从真实日志/图表渲染的证据卡片，明确标注不是现场终端截图。
-- 2026-12-14 完整性复核：Task 1—8 全部勾选；完整测试 `64 passed, 1 skipped, 122 warnings in 99.43s`，Shell 检查、五项集群健康和证据完整性检查均通过。
-- 2026-12-15 集群复核：`bash scripts/cluster.sh start` 完成，`bash scripts/cluster.sh status` 五项 OK，退出码 0。
+- 最终完整 Python 测试：`PYTHONPATH=src PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest -q` → `174 passed, 2 skipped, 122 warnings in 149.28s`，退出码 0；记录：S3 开发日志；
+- 最终 Shell/集群/差异/忽略检查：训练脚本契约、MySQL 契约、集群脚本契约全部 PASS；`bash -n scripts/*.sh` 无输出；HDFS/YARN/ZooKeeper/Kafka/MySQL 五项 OK；MySQL `model_comparison` 只读核对为 5 行（4 validation + 1 test，2 个 `is_best=1`）；模型摘要与 metadata 一致性检查通过；`git diff --check` 无输出；`.env` 与 JDBC JAR 被忽略；`Overall exit code: 0`；记录：S3 开发日志；
+- 敏感信息与忽略边界扫描：内部读取 `.env`/环境中的密码并扫描 `docs/`、`reports/s3/`、`.superpowers/sdd/2026-12-15-S3-modeling-comparison/`、`configs/`、`src/`、`jobs/`、`scripts/`、`sql/`、`tests/` 及 `models/best_pipeline_model/metadata.json` 共 189 个文件，`secret_leak_detected=false`；`.env`、JDBC JAR、`models/`、原始 CSV 和 `.venv` 均被 Git 忽略；仅 `data/raw/.gitkeep`、`models/.gitkeep` 两个占位文件受跟踪；`Overall exit code: 0`；记录：S3 开发日志；
+- 本地真实训练：`bash scripts/run_train.sh configs/local.yaml` → 退出码 0；最佳 `gbt_weighted`，阈值 0.68，测试 Accuracy `0.8822054015317776`、AUC `0.8590629252009072`、KS `0.5691782728520087`、Precision `0.30952380952380953`、Recall `0.6026490066225165`、F1 `0.40898876404494383`；记录：S3 开发日志；
+- YARN 真实训练：`bash scripts/run_train.sh configs/yarn.yaml` → 退出码 0；Application `application_1797335332296_0001` 为 `FINISHED / SUCCEEDED`；最佳 `gbt_weighted`，阈值 0.67，测试 Accuracy `0.8798763828548394`、AUC `0.8584926927081693`、KS `0.5667247572427909`、Precision `0.306345009914078`、Recall `0.6139072847682119`、F1 `0.4087301587301587`；记录：S3 开发日志；
+- 本地与 YARN 对比：输入计数与 LR 候选验证指标一致；GBT 存在轻微非逐位一致（本地 `gbt_weighted` 验证 AUC `0.8616038654935835`，YARN `0.8612743305724689`），两者均选择 `gbt_weighted`；记录：S3 开发日志；
+- MySQL 回读：本地与 YARN 训练后均通过 Spark JDBC 回读 `model_comparison` 5 行；记录：S3 开发日志；
+- 模型重载：本地与 YARN 均核对 22327 行，`max_probability_diff=0.0`，默认分类与阈值分类不一致均为 0；记录：S3 开发日志；
+- HDFS 清洗输入核对：200 个 Parquet part 文件 + 1 个 `_SUCCESS`；记录：S3 开发日志；
+- 阶段记录与报告提纲：S3 开发日志与 `reports/s3/experiment-report-outline.md`。
 
 ## 当前风险与决策点
 
-- S2 当前为“待验收”，不得由 AI 自行改为“已完成”；
-- S2 证据采集于实现提交前；2026-12-15 已复核实现提交 `cee59f2` 的源码/测试/脚本/配置指纹 `0a1e404499f6ca090407cd5d2f7fbf44e2678c1419903da2255252a399a7a7fe` 与证据一致；原始 `00-environment.txt` 保留采集时快照，不改写；
-- 当前截图是日志渲染证据卡片，不是 GUI 现场截图；若课程模板要求现场截图，应按证据索引重新运行后人工采集；
-- `cs-test.csv` 标签全空，只能作为后续无标签回放数据；
-- S2 不填补缺失值，不截断 `DebtRatio` 或利用率的极端值；策略留给 S3；
+- S3 当前为“待验收”，不得由 AI 自行改为“已完成”；
+- S3 代码、文档和实验报告提纲尚未提交；任何 `git commit` 都必须先向用户报告拟提交文件、提交信息和验证结果，并获得当前对话中的当次授权；
+- GBT 本地与 YARN 结果存在轻微数值差异，必须如实说明，不得声称逐位一致；
+- 类别权重对比已确认加权候选改善部分验证指标，但会改变概率尺度并影响校准；当前没有做额外概率校准，不能把模型概率直接当作校准后的真实违约概率；
+- 当前模型产物只在本地被忽略的 `models/` 目录保存，不以 HDFS 模型目录冒充可重载产物；
+- `cs-test.csv` 标签为空，只能用于后续无标签回放，未参与 S3 训练、调参或评估；
 - `row_id` 和 `SeriousDlqin2yrs` 不得成为模型特征；
-- MySQL `credit_app` 最小权限账号是后续工程增强，当前使用 `.env` 配置的本地账号；
-- `.env` 只用于本地运行，不提交真实密码；原始 CSV、JDBC JAR 和 `.venv` 不提交；
-- YARN Application ID、运行时间、临时目录和 HDFS part UUID 不可能逐字复现。
+- MySQL 当前使用 `.env` 配置的本地账号，最小权限账号属于后续工程增强；
+- `.env`、原始 CSV、`.venv`、JDBC JAR、`models/` 和 `dist/` 不提交；密码只从 `.env`/进程环境读取；
+- 过程记录以阶段唯一开发日志和实验报告提纲为准；不采集或保留项目截图；
+- YARN Application ID、运行时间、临时目录、HDFS part UUID 和 Spark 模型目录随机后缀不可逐字复现。
 
 ## 当前阻塞项
 
 - 无技术阻塞；
-- 等待用户审阅 S2 证据并明确验收；
-- `s2-cleaning-eda` 已合并到 `main`，但阶段状态在用户验收前继续保持“待验收”；
+- 等待用户审阅 S3 开发日志、实验报告提纲和实际结果并明确验收；
+- S3 提交等待用户在当前对话中的明确授权；
 - `cluster.sh` 的 MySQL `stop/start` 仍可能需要用户在交互终端提供 sudo 密码。
 
 ## 下一步动作
 
-1. 用户打开 `reports/s2/evidence/README.md` 和第 2—10 节证据，按人工验收清单核对固定计数、JDBC、YARN、HDFS、图片和敏感信息边界；
-2. 用户明确确认 S2 验收后，将阶段状态改为“已完成”、冻结 S2 日志并编写正式实验报告；
-3. S2 验收后再开始 S3 计划编写和开发，不在本阶段提前实现后续功能。
+1. 用户查看 S3 开发日志与 `reports/s3/experiment-report-outline.md`，核对固定计数、候选比较、MySQL 回读、重载、YARN 成功状态、GBT 差异和安全边界；
+2. 用户确认 S3 验收后，将 S3 状态从“待验收”改为“已完成”，冻结 S3 开发日志，并按要求撰写正式实验报告；
+3. 如用户决定提交 S3，需在当前对话中明确授权；AI 才可执行提交，且不自动推送或合并。
+4. S4 及后续阶段在 S3 验收前不得开始。
 
 ## 相关文档
 
 - 总体设计：`docs/superpowers/specs/2026-12-12-credit-default-spark-framework-design.md`
 - 总路线图：`docs/superpowers/plans/2026-12-12-credit-default-master-roadmap.md`
+- S3 计划：`docs/superpowers/plans/2026-12-15-S3-modeling-comparison.md`
+- S3 开发日志：`docs/dev-log/2026-12-15-S3-modeling-comparison.md`
+- S3 实验报告提纲：`reports/s3/experiment-report-outline.md`
 - S2 计划：`docs/superpowers/plans/2026-12-14-S2-cleaning-eda.md`
 - S2 开发日志：`docs/dev-log/2026-12-14-S2-cleaning-eda.md`
-- S2 证据索引：`reports/s2/evidence/README.md`
 - S2 实验报告提纲：`reports/s2/experiment-report-outline.md`
-- 实验报告证据与写作指南：`docs/reporting/EXPERIMENT_REPORT_GUIDE.md`
+- 实验报告写作指南：`docs/reporting/EXPERIMENT_REPORT_GUIDE.md`
 - 数据说明：`docs/data/credit-default-data.md`
-- 画像报告：`reports/s1/data_profile.json`
-- 待做清单：`docs/BACKLOG.md`
-- 问题规则：`docs/learning/questions/README.md`
-- 关键工程决策记录：`docs/learning/report.md`

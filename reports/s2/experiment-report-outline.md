@@ -1,8 +1,8 @@
 # S2 清洗与 EDA 实验报告提纲
 
 > 用途：指导阶段验收后的正式实验报告写作。<br>
-> 原则：开发中留证据，开发完成后写报告。本文只整理已由证据支持的事实；正式报告不得把计划值、过程截图或未执行内容写成最终结果。<br>
-> 证据入口：`reports/s2/evidence/README.md`
+> 原则：开发中记录事实，开发完成后写报告。本文只整理已由阶段开发日志和实际运行结果支持的事实；正式报告不得把计划值或未执行内容写成最终结果。<br>
+> 记录入口：`docs/dev-log/2026-12-14-S2-cleaning-eda.md`；运行产物：`reports/s2/eda_summary.json`、`reports/figures/s2/*.png`
 
 ## 1. 题目与摘要
 
@@ -68,7 +68,7 @@
 - `cs-test.csv` 仅计划作为后续无标签回放数据；
 - EDA 不使用 validation 和内部 holdout test。
 
-证据：`00-environment.txt`、`docs/data/credit-default-data.md`。
+记录：S2 开发日志与 `docs/data/credit-default-data.md`。
 
 ## 4. 数据清洗方法
 
@@ -90,7 +90,7 @@
 - 全局去重只在批处理中执行；
 - 不能把本批次全局去重逻辑直接等同于流式去重。
 
-证据：`03-local-batch.log`、`reports/s2/eda_summary.json` 的 `column_profile`。
+记录：S2 开发日志、`reports/s2/eda_summary.json` 的 `column_profile`。
 
 ## 5. EDA 方法
 
@@ -157,7 +157,7 @@ CSV
 - `jobs/batch_eda.py`：串联整个流程；
 - `scripts/run_batch_eda.sh`：初始化 MySQL、校验 JDBC、打包源码、提交 Spark。
 
-证据：`docs/dev-log/2026-12-14-S2-cleaning-eda.md` 的接口变更记录。
+记录：`docs/dev-log/2026-12-14-S2-cleaning-eda.md` 的接口变更记录。
 
 ## 7. MySQL/JDBC 与本地/YARN 验证
 
@@ -173,42 +173,33 @@ CSV
 | YARN 运行 | `bash scripts/run_batch_eda.sh configs/yarn.yaml` | `FINISHED / SUCCEEDED` |
 | HDFS 输出 | `hdfs dfs -ls .../cleaned/applications` | 200 part + 1 `_SUCCESS` |
 
-YARN Application ID 本次为 `application_1797216724950_0002`，只能作为本次证据；重跑时 ID 会变化。MySQL 密码不得写入报告，截图只显示变量名或脱敏后的命令。
+YARN Application ID 本次为 `application_1797216724950_0002`，只能作为本次记录；重跑时 ID 会变化。MySQL 密码不得写入报告，命令行示例只保留变量名或脱敏后的命令。
 
 ## 8. 真实问题与修复
 
-建议按“现象—根因—修复—回归证据”写成小表：
+建议按“现象—根因—修复—回归结果”写成小表：
 
-| 问题 | 根因 | 修复 | 证据 |
+| 问题 | 根因 | 修复 | 记录 |
 |---|---|---|---|
-| 运行脚本首次找不到配置/模块 | `PYTHONPATH` 设置晚于配置加载 | 在脚本入口提前导出项目源码路径 | `27-task7-pythonpath-red.log`、`28-task7-pythonpath-green.log` |
-| YARN 客户端把源码 ZIP 根目录推成 `dist/` | Spark 客户端与 AppMaster 文件布局不同 | 增加 `CREDIT_DEFAULT_PROJECT_ROOT` 显式覆盖并传给 YARN | `30-task7-zip-root-red.log`、`31-task7-zip-root-green.log` |
-| JDBC 集成测试出现 Python worker 版本不一致 | 测试独立创建 SparkSession 时回退到系统 Python | 将 `PYSPARK_PYTHON`、`PYSPARK_DRIVER_PYTHON` 和 Spark 两项配置固定为 `sys.executable` | `05-jdbc-readback.log`、`tests/integration/test_s2_mysql.py` |
-| MySQL 脚本契约测试缺少占位文件 | `lib/jdbc/` 空目录未被 Git 保留 | 增加 `lib/jdbc/.gitkeep` | Task 5 重跑日志 |
-| EDA 测试首轮逾期分桶计数错误 | 测试 fixture 把同一逾期次数复制到三个字段 | 修正 fixture，生产逻辑不变 | Task 2 GREEN 重跑日志 |
+| 运行脚本首次找不到配置/模块 | `PYTHONPATH` 设置晚于配置加载 | 在脚本入口提前导出项目源码路径 | S2 开发日志 Task 7 |
+| YARN 客户端把源码 ZIP 根目录推成 `dist/` | Spark 客户端与 AppMaster 文件布局不同 | 增加 `CREDIT_DEFAULT_PROJECT_ROOT` 显式覆盖并传给 YARN | S2 开发日志 Task 7 |
+| JDBC 集成测试出现 Python worker 版本不一致 | 测试独立创建 SparkSession 时回退到系统 Python | 将 `PYSPARK_PYTHON`、`PYSPARK_DRIVER_PYTHON` 和 Spark 两项配置固定为 `sys.executable` | `tests/integration/test_s2_mysql.py`、S2 开发日志 |
+| MySQL 脚本契约测试缺少占位文件 | `lib/jdbc/` 空目录未被 Git 保留 | 增加 `lib/jdbc/.gitkeep` | `tests/test_mysql_scripts.sh`、S2 开发日志 |
+| EDA 测试首轮逾期分桶计数错误 | 测试 fixture 把同一逾期次数复制到三个字段 | 修正 fixture，生产逻辑不变 | `tests/test_eda.py`、S2 开发日志 |
 
 报告中只写真实发生的问题，不要把“预期可能发生的问题”写成已解决。
 
-## 9. 验证证据与截图放置建议
+## 9. 验证记录与报告材料
 
-正式报告至少引用：
+S2 不保留编号证据日志或过程截图。正式报告按以下真实入口整理验证结果：
 
-1. 集群健康：`screenshots/01-cluster-status.png`
-2. 清洗计数：`screenshots/02-cleaning-counts.png`
-3. EDA 汇总：`screenshots/03-eda-summary.png`
-4. 四张图预览：`screenshots/04-eda-figures.png`
-5. MySQL 表：`screenshots/05-mysql-tables.png`
-6. JDBC 回读：`screenshots/06-jdbc-readback.png`
-7. YARN：`screenshots/07-yarn-application.png`
-8. HDFS 输出：`screenshots/08-hdfs-output.png`
-9. 测试：`screenshots/09-test-result.png`
-10. 环境：`screenshots/10-environment.png`
+1. 环境、集群健康、测试、本地/YARN 运行、MySQL/JDBC 回读和 HDFS 输出：S2 唯一开发日志；
+2. 清洗与 EDA 聚合结果：`reports/s2/eda_summary.json`；
+3. 四张 EDA 图：`reports/figures/s2/*.png`；
+4. 实现接口与防泄漏边界：`docs/dev-log/2026-12-14-S2-cleaning-eda.md`；
+5. MySQL 表结构与回读：`sql/schema.sql`、`tests/integration/test_s2_mysql.py`。
 
-截图说明必须写：
-
-> 图中内容由已保存的真实命令日志和程序生成图表渲染为证据卡片；卡片明确标注 `LOG-RENDERED EVIDENCE CARD - not a live terminal screenshot`。原始文本日志是主要证据，截图用于报告阅读和定位。
-
-如果课程要求现场终端截图，可按 `reports/s2/evidence/README.md` 第 8 节从零复现再人工截取；不能用占位图替代未执行的结果。
+报告如需展示结果，直接引用可复核的命令结果、数据摘要或实际生成的 EDA 图；不采集或保留终端截图，不得伪造结果。
 
 ## 10. 局限、风险和 S3 入口
 
@@ -218,7 +209,7 @@ YARN Application ID 本次为 `application_1797216724950_0002`，只能作为本
 - EDA 是 train 分区上的观察性分析，不证明因果；
 - `>100`、`special_code` 等小样本桶的解释力有限；
 - 不使用固定常量或训练统计量填补缺失，填补策略留给 S3 `Imputer`；
-- 本次证据对应未提交 S2 候选工作树，授权提交后需记录新 commit SHA；
+- S2 最终实现提交为 `cee59f2`，正式报告应固定该 commit SHA；
 - MySQL 最小权限账号 `credit_app` 尚待后续工程增强；
 - HDFS/YARN 是单节点伪分布式，不能直接外推到生产集群性能。
 
@@ -232,7 +223,7 @@ YARN Application ID 本次为 `application_1797216724950_0002`，只能作为本
 
 ## 11. 可复现命令和不可逐字复现项
 
-复现命令以 `reports/s2/evidence/README.md` 第 8 节为准。正式报告应区分：
+复现命令以 S2 开发日志、`README.md` 的 S2 运行章节和实际脚本入口为准。正式报告应区分：
 
 - 可重复核对：输入哈希、行数、异常计数、表行数、图表计算逻辑、测试通过情况；
 - 不可逐字重复：YARN Application ID、时间戳、临时目录、日志顺序、HDFS part 文件 UUID。
@@ -249,6 +240,6 @@ YARN Application ID 本次为 `application_1797216724950_0002`，只能作为本
 
 可以在报告附录写：
 
-> 本阶段 AI 协助完成了测试与实现草稿、命令编排、问题定位、证据整理和报告提纲；所有关键结果均由项目内实际命令生成，并由人工复核行数、测试输出、MySQL/JDBC 回读、YARN 状态、HDFS 产物和证据索引。阶段状态只能由用户验收后变更。
+> 本阶段 AI 协助完成了测试与实现草稿、命令编排、问题定位、过程记录和报告提纲；所有关键结果均由项目内实际命令生成，并由人工复核行数、测试输出、MySQL/JDBC 回读、YARN 状态、HDFS 产物和阶段开发日志。阶段状态只能由用户验收后变更。
 
-最后在验收时由人工确认：`reports/s2/evidence/README.md` 的检查项、所有截图可打开、无敏感信息、S2 状态仍为“待验收”。
+最终检查以 S2 开发日志、实际运行产物和无敏感信息为准。

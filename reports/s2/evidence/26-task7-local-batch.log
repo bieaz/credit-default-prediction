@@ -1,7 +1,0 @@
-MySQL 数据库 credit_default 和 5 张 EDA 表已就绪
-JDBC 驱动已存在且校验通过: lib/jdbc/mysql-connector-j-8.4.0.jar
-源码包已生成: dist/credit_default_src.zip
-Traceback (most recent call last):
-  File "<stdin>", line 4, in <module>
-ModuleNotFoundError: No module named 'credit_default'
-LOCAL_BATCH_EXIT_CODE=1

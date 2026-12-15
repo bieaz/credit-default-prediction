@@ -43,3 +43,26 @@ CREATE TABLE IF NOT EXISTS eda_missing_income_analysis (
   default_rate DOUBLE,
   PRIMARY KEY (bucket_order, bucket)
 );
+
+CREATE TABLE IF NOT EXISTS model_comparison (
+  model_version VARCHAR(64) NOT NULL,
+  model_name VARCHAR(64) NOT NULL,
+  evaluation_split VARCHAR(16) NOT NULL,
+  model_type VARCHAR(32) NOT NULL,
+  imbalance_strategy VARCHAR(32) NOT NULL,
+  decision_threshold DOUBLE NOT NULL,
+  auc DOUBLE NOT NULL,
+  ks DOUBLE NOT NULL,
+  accuracy DOUBLE NOT NULL,
+  `precision` DOUBLE NOT NULL,
+  recall DOUBLE NOT NULL,
+  f1 DOUBLE NOT NULL,
+  tp BIGINT NOT NULL,
+  fp BIGINT NOT NULL,
+  tn BIGINT NOT NULL,
+  fn BIGINT NOT NULL,
+  is_best TINYINT NOT NULL,
+  spark_version VARCHAR(32) NOT NULL,
+  trained_at VARCHAR(40) NOT NULL,
+  PRIMARY KEY (model_name, evaluation_split)
+);
