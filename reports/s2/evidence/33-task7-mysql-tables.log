@@ -1,0 +1,12 @@
+Tables_in_credit_default
+eda_column_profile
+eda_default_rate_by_age
+eda_default_rate_by_delinquency
+eda_default_rate_by_utilization
+eda_missing_income_analysis
+table_name	row_count
+eda_column_profile	12
+eda_default_rate_by_utilization	8
+eda_default_rate_by_age	9
+eda_default_rate_by_delinquency	6
+eda_missing_income_analysis	3

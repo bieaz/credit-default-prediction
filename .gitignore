@@ -22,3 +22,6 @@ derby.log
 
 # Local Git worktrees
 .worktrees/
+
+lib/jdbc/*.jar
+!lib/jdbc/.gitkeep

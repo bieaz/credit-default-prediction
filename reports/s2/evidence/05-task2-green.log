@@ -1,0 +1,32 @@
+....F...                                                                 [100%]
+=================================== FAILURES ===================================
+__________ test_delinquency_uses_cleaning_flags_and_fixed_precedence ___________
+
+eda_tables = {'column_profile': DataFrame[column_name: string, data_type: string, null_count: bigint, null_rate: double, distinct_c...on': DataFrame[bucket_order: int, bucket: string, row_count: bigint, default_count: bigint, default_rate: double], ...}
+
+    def test_delinquency_uses_cleaning_flags_and_fixed_precedence(
+        eda_tables: dict[str, DataFrame],
+    ) -> None:
+        rows = {
+            row["bucket"]: row
+            for row in eda_tables["default_rate_by_delinquency"].collect()
+        }
+        assert (rows["special_code"]["row_count"], rows["special_code"]["default_rate"]) == (
+            1,
+            0.0,
+        )
+        assert (rows["all_missing"]["row_count"], rows["all_missing"]["default_rate"]) == (
+            1,
+            1.0,
+        )
+        assert (rows["none"]["row_count"], rows["none"]["default_count"]) == (10, 4)
+>       assert (rows["1"]["row_count"], rows["1"]["default_count"]) == (1, 1)
+E       assert (0, 0) == (1, 1)
+E         
+E         At index 0 diff: 0 != 1
+E         Use -v to get more diff
+
+tests/test_eda.py:230: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_eda.py::test_delinquency_uses_cleaning_flags_and_fixed_precedence
+1 failed, 7 passed in 24.44s

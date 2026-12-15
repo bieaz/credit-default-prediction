@@ -1,0 +1,8 @@
+
+===== Cluster Status =====
+[OK] HDFS
+[OK] YARN
+[OK] ZooKeeper
+[OK] Kafka
+[OK] MySQL（已使用 .env 账号完成只读 SELECT 1）
+===========================

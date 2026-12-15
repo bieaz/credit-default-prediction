@@ -1,0 +1,310 @@
+{
+  "figures": [
+    "default_rate_by_age.png",
+    "default_rate_by_delinquency.png",
+    "default_rate_by_utilization.png",
+    "missing_income_analysis.png"
+  ],
+  "tables": {
+    "column_profile": [
+      {
+        "column_name": "DebtRatio",
+        "data_type": "double",
+        "null_count": 0,
+        "null_rate": 0.0,
+        "distinct_count": 82305,
+        "min_value": "0.0",
+        "max_value": "326442.0"
+      },
+      {
+        "column_name": "MonthlyIncome",
+        "data_type": "double",
+        "null_count": 21694,
+        "null_rate": 0.20737979,
+        "distinct_count": 12094,
+        "min_value": "1.0",
+        "max_value": "1794060.0"
+      },
+      {
+        "column_name": "NumberOfDependents",
+        "data_type": "int",
+        "null_count": 2671,
+        "null_rate": 0.02553293,
+        "distinct_count": 13,
+        "min_value": "0",
+        "max_value": "20"
+      },
+      {
+        "column_name": "NumberOfOpenCreditLinesAndLoans",
+        "data_type": "int",
+        "null_count": 0,
+        "null_rate": 0.0,
+        "distinct_count": 56,
+        "min_value": "0",
+        "max_value": "58"
+      },
+      {
+        "column_name": "NumberOfTime30-59DaysPastDueNotWorse",
+        "data_type": "int",
+        "null_count": 151,
+        "null_rate": 0.00144346,
+        "distinct_count": 14,
+        "min_value": "0",
+        "max_value": "13"
+      },
+      {
+        "column_name": "NumberOfTime60-89DaysPastDueNotWorse",
+        "data_type": "int",
+        "null_count": 151,
+        "null_rate": 0.00144346,
+        "distinct_count": 11,
+        "min_value": "0",
+        "max_value": "11"
+      },
+      {
+        "column_name": "NumberOfTimes90DaysLate",
+        "data_type": "int",
+        "null_count": 151,
+        "null_rate": 0.00144346,
+        "distinct_count": 17,
+        "min_value": "0",
+        "max_value": "17"
+      },
+      {
+        "column_name": "NumberRealEstateLoansOrLines",
+        "data_type": "int",
+        "null_count": 0,
+        "null_rate": 0.0,
+        "distinct_count": 25,
+        "min_value": "0",
+        "max_value": "54"
+      },
+      {
+        "column_name": "RevolvingUtilizationOfUnsecuredLines",
+        "data_type": "double",
+        "null_count": 0,
+        "null_rate": 0.0,
+        "distinct_count": 88539,
+        "min_value": "0.0",
+        "max_value": "50708.0"
+      },
+      {
+        "column_name": "SeriousDlqin2yrs",
+        "data_type": "int",
+        "null_count": 0,
+        "null_rate": 0.0,
+        "distinct_count": 2,
+        "min_value": "0",
+        "max_value": "1"
+      },
+      {
+        "column_name": "age",
+        "data_type": "int",
+        "null_count": 0,
+        "null_rate": 0.0,
+        "distinct_count": 84,
+        "min_value": "21",
+        "max_value": "109"
+      },
+      {
+        "column_name": "row_id",
+        "data_type": "int",
+        "null_count": 0,
+        "null_rate": 0.0,
+        "distinct_count": 104610,
+        "min_value": "1",
+        "max_value": "150000"
+      }
+    ],
+    "default_rate_by_utilization": [
+      {
+        "bucket_order": 0,
+        "bucket": "negative_invalid",
+        "row_count": 0,
+        "default_count": 0,
+        "default_rate": null
+      },
+      {
+        "bucket_order": 1,
+        "bucket": "missing",
+        "row_count": 0,
+        "default_count": 0,
+        "default_rate": null
+      },
+      {
+        "bucket_order": 2,
+        "bucket": "zero",
+        "row_count": 7496,
+        "default_count": 217,
+        "default_rate": 0.02894877
+      },
+      {
+        "bucket_order": 3,
+        "bucket": "(0, 0.3)",
+        "row_count": 57299,
+        "default_count": 1211,
+        "default_rate": 0.02113475
+      },
+      {
+        "bucket_order": 4,
+        "bucket": "[0.3, 0.6)",
+        "row_count": 15313,
+        "default_count": 1024,
+        "default_rate": 0.06687129
+      },
+      {
+        "bucket_order": 5,
+        "bucket": "[0.6, 0.9)",
+        "row_count": 10715,
+        "default_count": 1436,
+        "default_rate": 0.13401773
+      },
+      {
+        "bucket_order": 6,
+        "bucket": "[0.9, 1.0]",
+        "row_count": 11484,
+        "default_count": 2242,
+        "default_rate": 0.19522814
+      },
+      {
+        "bucket_order": 7,
+        "bucket": "> 1.0",
+        "row_count": 2303,
+        "default_count": 852,
+        "default_rate": 0.36995224
+      }
+    ],
+    "default_rate_by_age": [
+      {
+        "bucket_order": 0,
+        "bucket": "<18",
+        "row_count": 0,
+        "default_count": 0,
+        "default_rate": null
+      },
+      {
+        "bucket_order": 1,
+        "bucket": "18-25",
+        "row_count": 1986,
+        "default_count": 237,
+        "default_rate": 0.11933535
+      },
+      {
+        "bucket_order": 2,
+        "bucket": "26-35",
+        "row_count": 12963,
+        "default_count": 1457,
+        "default_rate": 0.11239682
+      },
+      {
+        "bucket_order": 3,
+        "bucket": "36-45",
+        "row_count": 20901,
+        "default_count": 1811,
+        "default_rate": 0.08664657
+      },
+      {
+        "bucket_order": 4,
+        "bucket": "46-55",
+        "row_count": 25506,
+        "default_count": 1937,
+        "default_rate": 0.07594292
+      },
+      {
+        "bucket_order": 5,
+        "bucket": "56-65",
+        "row_count": 23340,
+        "default_count": 1066,
+        "default_rate": 0.04567266
+      },
+      {
+        "bucket_order": 6,
+        "bucket": "66-100",
+        "row_count": 19906,
+        "default_count": 473,
+        "default_rate": 0.02376168
+      },
+      {
+        "bucket_order": 7,
+        "bucket": ">100",
+        "row_count": 8,
+        "default_count": 1,
+        "default_rate": 0.125
+      },
+      {
+        "bucket_order": 8,
+        "bucket": "missing",
+        "row_count": 0,
+        "default_count": 0,
+        "default_rate": null
+      }
+    ],
+    "default_rate_by_delinquency": [
+      {
+        "bucket_order": 0,
+        "bucket": "special_code",
+        "row_count": 151,
+        "default_count": 95,
+        "default_rate": 0.62913907
+      },
+      {
+        "bucket_order": 1,
+        "bucket": "all_missing",
+        "row_count": 0,
+        "default_count": 0,
+        "default_rate": null
+      },
+      {
+        "bucket_order": 2,
+        "bucket": "none",
+        "row_count": 83323,
+        "default_count": 2255,
+        "default_rate": 0.02706336
+      },
+      {
+        "bucket_order": 3,
+        "bucket": "1",
+        "row_count": 12070,
+        "default_count": 1469,
+        "default_rate": 0.12170671
+      },
+      {
+        "bucket_order": 4,
+        "bucket": "2-3",
+        "row_count": 6244,
+        "default_count": 1695,
+        "default_rate": 0.2714606
+      },
+      {
+        "bucket_order": 5,
+        "bucket": "4+",
+        "row_count": 2822,
+        "default_count": 1468,
+        "default_rate": 0.52019844
+      }
+    ],
+    "missing_income_analysis": [
+      {
+        "bucket_order": 0,
+        "bucket": "nonpositive",
+        "row_count": 1106,
+        "default_count": 41,
+        "default_rate": 0.03707052
+      },
+      {
+        "bucket_order": 1,
+        "bucket": "missing",
+        "row_count": 20588,
+        "default_count": 1182,
+        "default_rate": 0.05741208
+      },
+      {
+        "bucket_order": 2,
+        "bucket": "valid",
+        "row_count": 82916,
+        "default_count": 5759,
+        "default_rate": 0.06945583
+      }
+    ]
+  }
+}

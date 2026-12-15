@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-credit-default-spark-framework-design.md`
 
-**执行状态：** 计划已编写，尚未开始 S2 实现；仅在用户明确启动 S2 后创建唯一开发日志并执行任务。
+**执行状态：** Task 1–8 已完成，当前状态为“待验收”；最终证据索引以 `reports/s2/evidence/README.md` 为准。
 
 ## Global Constraints
 
@@ -79,7 +79,7 @@
 - Produces: `clean_applications(df: DataFrame, *, require_label: bool) -> DataFrame`。
 - Produces: `summarize_cleaning(raw_df: DataFrame, cleaned_df: DataFrame) -> dict[str, object]`。
 
-- [ ] **Step 1: 创建 S2 唯一日志并写清洗失败测试**
+- [x] **Step 1: 创建 S2 唯一日志并写清洗失败测试**
 
 开始时创建 `docs/dev-log/2026-12-14-S2-cleaning-eda.md`，状态写为“进行中”，并在 `docs/dev-log/INDEX.md` 增加 S2 行。日志先记录 S2 输入、输出、阶段边界和 AI 使用声明，不预填验收结果。
 
@@ -138,13 +138,13 @@ def test_clean_applications_allows_missing_labels_when_not_required(spark, label
 }
 ```
 
-- [ ] **Step 2: 运行测试确认 RED**
+- [x] **Step 2: 运行测试确认 RED**
 
 Run: `.venv/bin/python -m pytest tests/test_cleaning.py -q`
 
 Expected: FAIL，原因是 `credit_default.cleaning` 尚不存在。
 
-- [ ] **Step 3: 实现共享 SQL 与批处理清洗**
+- [x] **Step 3: 实现共享 SQL 与批处理清洗**
 
 `build_cleaning_sql()` 必须生成单条 `SELECT ... FROM __THIS__`，输出顺序为 `RAW_COLUMNS` 后接 `CLEANING_FLAG_COLUMNS`。字段命名为带连字符的原字段时使用反引号。固定规则如下：
 
@@ -182,13 +182,13 @@ CASE WHEN `NumberOfTimes90DaysLate` IN (96, 98)
 
 `summarize_cleaning()` 通过 Spark 聚合计算上述固定键；`cleaned_null_counts` 必须针对清洗后 12 个原始字段统计。
 
-- [ ] **Step 4: 运行测试确认 GREEN**
+- [x] **Step 4: 运行测试确认 GREEN**
 
 Run: `.venv/bin/python -m pytest tests/test_cleaning.py -q`
 
 Expected: PASS；SQLTransformer、标签、去重和异常标记测试全部通过。
 
-- [ ] **Step 5: 更新日志接口记录并请求提交授权**
+- [x] **Step 5: 更新日志接口记录并请求提交授权**
 
 在 S2 日志记录 Task 1 的接口 before/after、批处理去重与流式只共用逐行 SQL 的边界、RED→GREEN 输出。向用户报告拟提交文件和验证结果，获得明确授权后执行：
 
@@ -209,7 +209,7 @@ git commit -m "feat: add shared credit data cleaning rules"
 - Produces: `build_eda_tables(df: DataFrame) -> dict[str, DataFrame]`。
 - 返回字典的键固定为 `column_profile`、`default_rate_by_utilization`、`default_rate_by_age`、`default_rate_by_delinquency`、`missing_income_analysis`。
 
-- [ ] **Step 1: 写 EDA 分桶和分区隔离失败测试**
+- [x] **Step 1: 写 EDA 分桶和分区隔离失败测试**
 
 `tests/test_eda.py` 使用包含 train/validation/test 的小型 DataFrame，至少断言：
 
@@ -257,13 +257,13 @@ none（合计 0）、1（合计 1）、2-3（合计 2—3）、4+（合计 >=4�
 nonpositive（invalid_monthly_income=true）、missing（清洗后为 NULL 且非 nonpositive）、valid
 ```
 
-- [ ] **Step 2: 运行测试确认 RED**
+- [x] **Step 2: 运行测试确认 RED**
 
 Run: `.venv/bin/python -m pytest tests/test_eda.py -q`
 
 Expected: FAIL，原因是 `credit_default.eda` 尚不存在。
 
-- [ ] **Step 3: 实现 EDA 聚合**
+- [x] **Step 3: 实现 EDA 聚合**
 
 `build_eda_tables()` 首先执行 `train_df = df.filter(F.col(SPLIT_COLUMN) == "train")`，并在缺少 `dataset_split` 列时抛出 `ValueError`。4 张比率表都输出统一列 `bucket_order`、`bucket`、`row_count`、`default_count`、`default_rate`，并按 `bucket_order` 排序。空分组的比率为 NULL，不得写成 0。
 
@@ -281,13 +281,13 @@ Expected: FAIL，原因是 `credit_default.eda` 尚不存在。
 }
 ```
 
-- [ ] **Step 4: 运行测试确认 GREEN**
+- [x] **Step 4: 运行测试确认 GREEN**
 
 Run: `.venv/bin/python -m pytest tests/test_eda.py -q`
 
 Expected: PASS；所有分桶、列顺序、违约率、列画像和 train-only 测试通过。
 
-- [ ] **Step 5: 记录接口并请求提交授权**
+- [x] **Step 5: 记录接口并请求提交授权**
 
 在 S2 日志记录 EDA 表的业务问题、分桶阈值和 train-only 证据。向用户报告拟提交文件、验证结果，获得明确授权后执行：
 
@@ -313,7 +313,7 @@ git commit -m "feat: add train-only eda aggregations"
 - 生成 `reports/figures/s2/missing_income_analysis.png`。
 - 生成 `reports/s2/eda_summary.json`。
 
-- [ ] **Step 1: 写图表和 JSON 失败测试**
+- [x] **Step 1: 写图表和 JSON 失败测试**
 
 `tests/test_eda_reporting.py` 使用 5 个小型聚合 DataFrame 调用 `write_eda_outputs()`，断言：
 
@@ -342,13 +342,13 @@ def test_write_eda_outputs_creates_four_png_and_summary(spark, eda_tables, tmp_p
 
 另需断言 JSON 可被 UTF-8 读取、键顺序稳定、没有 Spark Row 或 NaN 对象，且重复执行会覆盖而不是追加。
 
-- [ ] **Step 2: 运行测试确认 RED**
+- [x] **Step 2: 运行测试确认 RED**
 
 Run: `.venv/bin/python -m pytest tests/test_eda_reporting.py -q`
 
 Expected: FAIL，原因是 `credit_default.eda_reporting` 或 Matplotlib 尚不存在。
 
-- [ ] **Step 3: 实现图表输出并固定依赖**
+- [x] **Step 3: 实现图表输出并固定依赖**
 
 `eda_reporting.py` 在导入 pyplot 前调用 `matplotlib.use("Agg")`；只对小型聚合表调用 `toPandas()`，不把全量清洗数据拉到 driver。图表标题和标签使用英文，避免服务器缺少中文字体导致空方块。x 轴按 `bucket_order`，y 轴为 `default_rate`；`missing_income_analysis` 同样输出收入状态违约率。
 
@@ -374,13 +374,13 @@ JSON 固定格式：
 .venv/bin/python -m pip freeze | LC_ALL=C sort > requirements.lock.txt
 ```
 
-- [ ] **Step 4: 运行测试确认 GREEN**
+- [x] **Step 4: 运行测试确认 GREEN**
 
 Run: `.venv/bin/python -m pytest tests/test_eda_reporting.py -q`
 
 Expected: PASS；4 张 PNG 均存在且非空，JSON 包含 5 张表，重复执行覆盖成功。
 
-- [ ] **Step 5: 记录输出契约并请求提交授权**
+- [x] **Step 5: 记录输出契约并请求提交授权**
 
 在 S2 日志记录图表业务问题、英文标签决策、Matplotlib 版本和 JSON 字段。向用户报告拟提交文件、验证结果，获得明确授权后执行：
 
@@ -409,7 +409,7 @@ git commit -m "feat: add eda charts and summary output"
 - Produces: `write_dataframe(df: DataFrame, table_name: str, mode: str, config: MySQLConfig) -> None`。
 - Produces: `read_table(spark: SparkSession, table_name: str, config: MySQLConfig) -> DataFrame`。
 
-- [ ] **Step 1: 写配置与 JDBC 失败测试**
+- [x] **Step 1: 写配置与 JDBC 失败测试**
 
 `tests/test_config.py` 增加：
 
@@ -449,13 +449,13 @@ def test_jdbc_functions_reject_unsafe_table_names(table_name):
 
 还需测试 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_DATABASE`、`MYSQL_USER`、`MYSQL_PASSWORD` 可覆盖 YAML，同时只传 MySQL 环境映射时 `SPARK_MASTER` 仍来自所选 YAML。
 
-- [ ] **Step 2: 运行测试确认 RED**
+- [x] **Step 2: 运行测试确认 RED**
 
 Run: `.venv/bin/python -m pytest tests/test_config.py tests/test_mysql_io.py -q`
 
 Expected: FAIL，原因是 `MySQLConfig`、`mysql_environ` 和 `credit_default.mysql_io` 尚不存在。
 
-- [ ] **Step 3: 实现配置与 JDBC 封装**
+- [x] **Step 3: 实现配置与 JDBC 封装**
 
 `configs/local.yaml` 和 `configs/yarn.yaml` 增加不含密码的 `mysql` 段，默认值为 `host: 127.0.0.1`、`port: 3306`、`database: credit_default`、`user: credit_user`。`MYSQL_PASSWORD` 只能从 `.env` 或显式环境映射读取，YAML 不得出现密码键值。
 
@@ -470,13 +470,13 @@ TABLE_NAME_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 `jdbc_options()` 返回 `url`、`user`、`password`、`driver`；`write_dataframe()` 只允许 `overwrite` 或 `append`，使用 `.option("truncate", "true")` 配合 `overwrite` 保留已建表结构；`read_table()` 使用相同 options 和 `dbtable`。函数不得打印 options 或 password。
 
-- [ ] **Step 4: 运行测试确认 GREEN**
+- [x] **Step 4: 运行测试确认 GREEN**
 
 Run: `.venv/bin/python -m pytest tests/test_config.py tests/test_mysql_io.py -q`
 
 Expected: PASS；S1 配置测试也继续通过，密码不出现在 `repr`，危险表名被拒绝。
 
-- [ ] **Step 5: 记录接口并请求提交授权**
+- [x] **Step 5: 记录接口并请求提交授权**
 
 在 S2 日志记录 `AppConfig` 新增字段、环境变量优先级、兼容 S1 的默认值和 JDBC 安全边界。向用户报告拟提交文件、验证结果，获得明确授权后执行：
 
@@ -500,7 +500,7 @@ git commit -m "feat: add mysql jdbc configuration and io"
 - Produces: 幂等的 `scripts/init_mysql.sh` 和 `scripts/bootstrap_jdbc.sh`。
 - Produces: Task 2 的 5 张表及主键。
 
-- [ ] **Step 1: 写脚本与 DDL 失败测试**
+- [x] **Step 1: 写脚本与 DDL 失败测试**
 
 `tests/test_mysql_scripts.sh` 先检查文件存在、Shell 语法合法，并断言 `sql/schema.sql` 包含以下 5 个表：
 
@@ -514,13 +514,13 @@ eda_missing_income_analysis
 
 测试还必须断言 `.gitignore` 忽略 `lib/jdbc/*.jar` 但允许 `lib/jdbc/.gitkeep`，且脚本源码不包含 `echo "$MYSQL_PASSWORD"`、`set -x` 或把密码拼进 `mysql -p...` 命令。
 
-- [ ] **Step 2: 运行 Shell 测试确认 RED**
+- [x] **Step 2: 运行 Shell 测试确认 RED**
 
 Run: `bash tests/test_mysql_scripts.sh`
 
 Expected: FAIL，原因是 SQL 和两个脚本尚不存在。
 
-- [ ] **Step 3: 实现 DDL 与脚本**
+- [x] **Step 3: 实现 DDL 与脚本**
 
 `schema.sql` 固定表结构：
 
@@ -571,7 +571,7 @@ lib/jdbc/*.jar
 !lib/jdbc/.gitkeep
 ```
 
-- [ ] **Step 4: 运行脚本测试与驱动下载**
+- [x] **Step 4: 运行脚本测试与驱动下载**
 
 Run: `bash tests/test_mysql_scripts.sh`
 
@@ -581,7 +581,7 @@ Run: `bash scripts/bootstrap_jdbc.sh`
 
 Expected: 输出下载或已存在信息，退出码 0，目标 JAR 的 SHA-256 与固定值一致。
 
-- [ ] **Step 5: 记录脚本接口并请求提交授权**
+- [x] **Step 5: 记录脚本接口并请求提交授权**
 
 在 S2 日志记录表结构、主键、密码处理方式、驱动版本和 SHA-256。向用户报告拟提交文件、验证结果，获得明确授权后执行：
 
@@ -604,7 +604,7 @@ git commit -m "feat: add mysql schema and jdbc bootstrap scripts"
 - Produces: `jobs/batch_eda.py --config <path> [--cleaned-output <path>]`。
 - Produces: `scripts/run_batch_eda.sh [configs/local.yaml|configs/yarn.yaml]`。
 
-- [ ] **Step 1: 写批处理编排失败测试**
+- [x] **Step 1: 写批处理编排失败测试**
 
 `tests/test_batch_eda.py` 使用小型 DataFrame 和临时本地路径，monkeypatch `write_dataframe()` 与 `read_table()` 记录 5 次写入和 5 次读取，断言：
 
@@ -630,13 +630,13 @@ def test_run_batch_writes_cleaned_parquet_eda_outputs_and_mysql(spark, tmp_path,
 
 `tests/test_batch_eda.py` 还运行 `bash -n scripts/run_batch_eda.sh scripts/package_src.sh`，并检查 `--help` 显示本地和 YARN 用法。
 
-- [ ] **Step 2: 运行测试确认 RED**
+- [x] **Step 2: 运行测试确认 RED**
 
 Run: `.venv/bin/python -m pytest tests/test_batch_eda.py -q`
 
 Expected: FAIL，原因是 `jobs.batch_eda` 和运行脚本尚不存在。
 
-- [ ] **Step 3: 实现批处理编排**
+- [x] **Step 3: 实现批处理编排**
 
 `jobs/batch_eda.py` 的 `run_batch()` 固定执行：
 
@@ -675,7 +675,7 @@ source .env
 
 同时设置 `PYSPARK_PYTHON` 和 `PYSPARK_DRIVER_PYTHON` 为项目 `.venv/bin/python`，不输出密码。`configs/local.yaml` 必须实际使用 `local[2]`，`configs/yarn.yaml` 必须实际使用 `yarn`，不能被 `.env` 中的 `SPARK_MASTER=yarn` 意外覆盖 local 作业。
 
-- [ ] **Step 4: 运行测试和本地 smoke 命令确认 GREEN**
+- [x] **Step 4: 运行测试和本地 smoke 命令确认 GREEN**
 
 Run: `.venv/bin/python -m pytest tests/test_batch_eda.py -q`
 
@@ -689,7 +689,7 @@ Run: `bash scripts/package_src.sh`
 
 Expected: `dist/credit_default_src.zip` 存在且包含 `credit_default/` 顶层目录。
 
-- [ ] **Step 5: 记录编排接口并请求提交授权**
+- [x] **Step 5: 记录编排接口并请求提交授权**
 
 在 S2 日志记录批处理数据流、MySQL 回读失败策略、源码打包和 `.env` 隔离策略。向用户报告拟提交文件、验证结果，获得明确授权后执行：
 
@@ -718,7 +718,7 @@ git commit -m "feat: add s2 batch eda orchestration"
 - Consumes: 全部 S2 模块、真实训练 CSV、本地 MySQL 和 HDFS/YARN。
 - Produces: 真实清洗/EDA 测试、JDBC 回读测试、S2 图表和 JSON、开发日志和阶段状态证据。
 
-- [ ] **Step 1: 写真实数据与 MySQL 集成测试**
+- [x] **Step 1: 写真实数据与 MySQL 集成测试**
 
 `tests/integration/test_real_s2_cleaning.py` 读取真实训练 CSV，断言：
 
@@ -747,7 +747,7 @@ assert cleaned.filter(
 5. 对每张表比较本地聚合行数和 JDBC 回读行数；任一张不一致失败。
 6. 用 MySQL CLI 只执行 `SHOW TABLES` 或 `SELECT COUNT(*)` 作为辅助证据，但核心断言必须经过 Spark JDBC。
 
-- [ ] **Step 2: 运行完整单元测试和差异检查**
+- [x] **Step 2: 运行完整单元测试和差异检查**
 
 Run: `.venv/bin/python -m pytest -q`
 
@@ -757,7 +757,7 @@ Run: `git diff --check`
 
 Expected: 无输出，退出码 0。
 
-- [ ] **Step 3: 在本地集群真实运行 S2**
+- [x] **Step 3: 在本地集群真实运行 S2**
 
 先确认集群健康：
 
@@ -781,7 +781,7 @@ RUN_MYSQL_INTEGRATION=1 .venv/bin/python -m pytest tests/integration/test_s2_mys
 
 Expected: PASS；5 张表均通过 Spark JDBC 回读并与本地聚合计数一致。
 
-- [ ] **Step 4: 在 YARN 真实运行 S2**
+- [x] **Step 4: 在 YARN 真实运行 S2**
 
 先把训练 CSV 放入 HDFS：
 
@@ -803,7 +803,7 @@ Run: `bash scripts/cluster.sh status && bash tests/test_cluster_script.sh`
 
 Expected: 五项集群健康检查 OK，Shell 基线测试 PASS。
 
-- [ ] **Step 5: 更新文档和唯一阶段日志，暂不标记待验收**
+- [x] **Step 5: 更新文档和唯一阶段日志，暂不标记待验收**
 
 在 `docs/data/credit-default-data.md` 记录 S2 清洗规则、4 类 EDA 业务问题和固定分桶；在 `configs/README.md` 记录 MySQL 非秘密配置和 `.env` 密码边界；在 `README.md` 记录 S2 运行命令和产物路径；在 `docs/BACKLOG.md` 把已完成事项标记完成。
 
@@ -819,7 +819,7 @@ Expected: 五项集群健康检查 OK，Shell 基线测试 PASS。
 
 此步骤只记录实现与验证事实，不把阶段标记为 `待验收`。Task 8 完成最终证据和截图后，再统一把 `docs/PROJECT_STATE.md`、`docs/dev-log/INDEX.md` 和本计划索引更新为 `待验收`。只有用户明确验收后，才改为 `已完成` 并冻结日志。
 
-- [ ] **Step 6: 验证无密码泄露并请求提交授权**
+- [x] **Step 6: 验证无密码泄露并请求提交授权**
 
 Run:
 
@@ -865,7 +865,7 @@ git commit -m "feat: implement s2 cleaning and eda validation"
 - Consumes: Task 1—7 的最终实现、测试、真实本地运行、真实 MySQL/JDBC 验证和 YARN 运行结果。
 - Produces: 可追溯的 S2 证据目录、证据索引、最终截图清单和实验报告提纲；正式报告正文在阶段验收后根据这些材料撰写。
 
-- [ ] **Step 1: 建立证据目录和索引**
+- [x] **Step 1: 建立证据目录和索引**
 
 先阅读 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md`，然后创建 `reports/s2/evidence/README.md`。索引至少记录：S2 最终 commit、运行日期、环境版本、配置文件、输入数据行数和哈希、基准计数、证据文件清单、截图清单、可复现项和不可逐字复现项。
 
@@ -888,7 +888,7 @@ reports/s2/evidence/
 
 不要在证据、截图或报告中写入真实密码、`.env` 内容、JAR、原始 CSV 或大体积临时输出。
 
-- [ ] **Step 2: 固定 commit 并从零重跑最终流程**
+- [x] **Step 2: 固定 commit 并从零重跑最终流程**
 
 在代码和测试稳定后停止修改实现，记录 `git rev-parse HEAD`；如果工作树有未提交改动，记录 `git status --short` 并在证据索引中说明该证据对应的实际工作树状态。执行：
 
@@ -947,7 +947,7 @@ git diff --check 2>&1 \
 
 Expected：集群五项健康检查 OK；pytest 全部通过；本地日志出现 `raw_row_count=150000`、`cleaned_row_count=149391`、`removed_duplicate_count=609`；MySQL 5 张表存在；JDBC 回读测试通过；YARN 作业退出码 0；HDFS 清洗目录存在；`git diff --check` 无输出。
 
-- [ ] **Step 3: 采集最终报告截图**
+- [x] **Step 3: 采集最终报告截图**
 
 最终截图只在上述最终流程成功后采集，命名和内容固定为：
 
@@ -966,7 +966,7 @@ Expected：集群五项健康检查 OK；pytest 全部通过；本地日志出�
 
 截图中必须能看到命令和关键输出。密码、token 和 `.env` 内容不得入镜。图表优先直接使用生成的 PNG，不要只截图片查看器。若某张截图无法获得，必须在证据索引中写明原因，不能用占位图或伪造结果替代。
 
-- [ ] **Step 4: 核对证据完整性和可复现性**
+- [x] **Step 4: 核对证据完整性和可复现性**
 
 逐项检查：
 
@@ -986,7 +986,7 @@ find reports/s2/evidence/screenshots -maxdepth 1 -type f -name '*.png' -print
 
 Expected：除允许为空的 `08-diff-check.txt` 外，所有文本证据非空；截图为实际存在的 PNG。然后人工对照 `README.md` 检查每个截图都能定位到对应命令和结果，并确认没有敏感信息。
 
-- [ ] **Step 5: 写报告提纲并更新阶段状态**
+- [x] **Step 5: 写报告提纲并更新阶段状态**
 
 依据 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md` 和实际证据创建 `reports/s2/experiment-report-outline.md`。提纲至少包含：
 
@@ -1001,7 +1001,7 @@ Expected：除允许为空的 `08-diff-check.txt` 外，所有文本证据非空
 
 提纲只写来自证据的事实；正式报告正文在 S2 验收后完成。随后在 S2 唯一开发日志追加“证据清单、报告提纲、AI 协助内容、人工验证方式”，并把 `docs/PROJECT_STATE.md`、`docs/dev-log/INDEX.md` 和本计划索引统一改为 `待验收`。
 
-- [ ] **Step 6: 报告拟提交文件并请求授权**
+- [x] **Step 6: 报告拟提交文件并请求授权**
 
 先向用户报告拟提交的代码、证据索引、截图、报告提纲和文档文件，再报告验证结果与建议提交信息。获得用户当次明确授权后才执行提交；未经授权不得执行 `git commit`。建议提交信息：
 
