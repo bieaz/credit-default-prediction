@@ -158,14 +158,18 @@ Schema 与读取：
 
 ## 下一步动作
 
-1. 等待用户明确指示是否开始 S2；
-2. S2 必须继承 S1 已记录的原始契约，不把 `cs-test.csv` 当作有标签监督数据。
+1. 阅读 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md`，确认“开发中留证据，开发完成后写报告”的证据目录、截图清单和报告结构；
+2. 审阅 `docs/superpowers/plans/2026-12-14-S2-cleaning-eda.md`，其中 Task 8 已固定 S2 证据采集、报告截图和报告提纲；
+3. 用户确认计划并明确授权开始 S2 后，创建唯一 S2 开发日志并实施；
+4. S2 必须继承 S1 已记录的原始契约，不把 `cs-test.csv` 当作有标签监督数据。
 
 ## 相关文档
 
 - 总体设计：`docs/superpowers/specs/2026-12-12-credit-default-spark-framework-design.md`
 - 总路线图：`docs/superpowers/plans/2026-12-12-credit-default-master-roadmap.md`
 - S1 计划：`docs/superpowers/plans/2026-12-13-S1-data-schema.md`
+- S2 计划：`docs/superpowers/plans/2026-12-14-S2-cleaning-eda.md`（待审阅）
+- 实验报告证据与写作指南：`docs/reporting/EXPERIMENT_REPORT_GUIDE.md`
 - S1 阶段日志：`docs/dev-log/2026-12-13-S1-data-schema.md`
 - 数据说明：`docs/data/credit-default-data.md`
 - 画像报告：`reports/s1/data_profile.json`

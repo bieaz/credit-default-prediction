@@ -5,3 +5,4 @@
 | 2026-12-12 | 全部 | [总路线图](2026-12-12-credit-default-master-roadmap.md) | 使用中 |
 | 2026-12-12 | S0 | [项目基线与环境](2026-12-12-S0-foundation.md) | 已完成 |
 | 2026-12-13 | S1 | [数据与 Schema](2026-12-13-S1-data-schema.md) | 已完成 |
+| 2026-12-14 | S2 | [清洗与 EDA](2026-12-14-S2-cleaning-eda.md) | 待执行 |
