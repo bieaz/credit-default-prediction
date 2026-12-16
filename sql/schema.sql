@@ -92,3 +92,28 @@ CREATE TABLE IF NOT EXISTS stream_predictions_stage (
   risk_band VARCHAR(16) NOT NULL,
   model_version VARCHAR(64) NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS stream_window_metrics (
+  window_start VARCHAR(40) NOT NULL,
+  window_end VARCHAR(40) NOT NULL,
+  model_version VARCHAR(64) NOT NULL,
+  event_count BIGINT NOT NULL,
+  default_count BIGINT NOT NULL,
+  avg_probability_default DOUBLE NOT NULL,
+  low_risk_count BIGINT NOT NULL,
+  medium_risk_count BIGINT NOT NULL,
+  high_risk_count BIGINT NOT NULL,
+  PRIMARY KEY (window_start, window_end, model_version)
+);
+
+CREATE TABLE IF NOT EXISTS stream_window_metrics_stage (
+  window_start VARCHAR(40) NOT NULL,
+  window_end VARCHAR(40) NOT NULL,
+  model_version VARCHAR(64) NOT NULL,
+  event_count BIGINT NOT NULL,
+  default_count BIGINT NOT NULL,
+  avg_probability_default DOUBLE NOT NULL,
+  low_risk_count BIGINT NOT NULL,
+  medium_risk_count BIGINT NOT NULL,
+  high_risk_count BIGINT NOT NULL
+);

@@ -8,4 +8,5 @@
 | 2026-12-14 | S2 | [清洗与 EDA](2026-12-14-S2-cleaning-eda.md) | 待验收 |
 | 2026-12-15 | S3 | [建模与对比](2026-12-15-S3-modeling-comparison.md) | 待评审 |
 | 2026-12-15 | S4 | [模拟流与 Kafka](2026-12-15-S4-kafka-replay.md) | 已完成 |
-| 2026-12-15 | S5 | [在线推理](2026-12-15-S5-online-inference.md) | 待验收 |
+| 2026-12-15 | S5 | [在线推理](2026-12-15-S5-online-inference.md) | 已完成 |
+| 2026-12-15 | S6 | [Watermark 与窗口聚合](2026-12-15-S6-watermark-windows.md) | 待验收 |

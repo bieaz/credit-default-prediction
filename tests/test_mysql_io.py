@@ -21,6 +21,7 @@ from credit_default.schemas import (
     PREDICTION_MESSAGE_COLUMNS,
     PREDICTION_MESSAGE_SCHEMA,
     PREDICTION_MESSAGE_SCHEMA_VERSION,
+    WINDOW_METRIC_COLUMNS,
 )
 
 
@@ -337,6 +338,227 @@ def test_execute_insert_ignore_uses_jdbc_driver_and_returns_update_count(
     assert calls["connection"] == (jdbc_url(config), "credit_user", "secret")
     assert "secret" not in str(calls["connection"][0])
     assert calls["sql"] == mysql_io._STREAM_PREDICTION_INSERT_SQL
+    assert calls["statement_closed"] is True
+    assert calls["connection_closed"] is True
+    assert "secret" not in capsys.readouterr().out
+
+
+_WINDOW_METRIC_SCHEMA = (
+    "window_start string, window_end string, model_version string, "
+    "event_count bigint, default_count bigint, avg_probability_default double, "
+    "low_risk_count bigint, medium_risk_count bigint, high_risk_count bigint"
+)
+_WINDOW_METRIC_ROWS = [
+    (
+        "2026-12-15T10:00:00.000+08:00",
+        "2026-12-15T10:00:10.000+08:00",
+        "v1",
+        4,
+        1,
+        0.475,
+        2,
+        1,
+        1,
+    ),
+    (
+        "2026-12-15T10:00:00.000+08:00",
+        "2026-12-15T10:00:10.000+08:00",
+        "v2",
+        1,
+        1,
+        0.6,
+        0,
+        1,
+        0,
+    ),
+]
+
+
+def _window_metric_frame(
+    spark: SparkSession,
+    rows: list[tuple[object, ...]] | None = None,
+) -> DataFrame:
+    values = _WINDOW_METRIC_ROWS if rows is None else rows
+    return spark.createDataFrame(values, schema=_WINDOW_METRIC_SCHEMA)
+
+
+@pytest.mark.parametrize("case", ["missing", "extra", "reordered"])
+def test_write_stream_window_metrics_rejects_non_contract_columns(
+    spark: SparkSession,
+    monkeypatch: pytest.MonkeyPatch,
+    case: str,
+) -> None:
+    base = _window_metric_frame(spark)
+    if case == "missing":
+        frame = base.drop("high_risk_count")
+    elif case == "extra":
+        frame = base.withColumn("_debug", F.lit("must-not-store"))
+    else:
+        frame = base.select(
+            "window_end",
+            "window_start",
+            *[
+                column
+                for column in WINDOW_METRIC_COLUMNS
+                if column not in {"window_start", "window_end"}
+            ],
+        )
+
+    def fail_write(*args: object, **kwargs: object) -> None:
+        raise AssertionError("invalid window schema must not reach staging")
+
+    def fail_merge(*args: object, **kwargs: object) -> int:
+        raise AssertionError("invalid window schema must not reach the merge")
+
+    monkeypatch.setattr(mysql_io, "write_dataframe", fail_write)
+    monkeypatch.setattr(
+        mysql_io,
+        "_execute_window_insert_ignore",
+        fail_merge,
+        raising=False,
+    )
+
+    with pytest.raises(ValueError, match="WINDOW_METRIC_COLUMNS"):
+        mysql_io.write_stream_window_metrics(frame, _mysql_config())
+
+
+def test_write_stream_window_metrics_empty_batch_skips_staging_and_merge(
+    spark: SparkSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = _window_metric_frame(spark, [])
+
+    def fail_write(*args: object, **kwargs: object) -> None:
+        raise AssertionError("empty window batch must not overwrite staging")
+
+    def fail_merge(*args: object, **kwargs: object) -> int:
+        raise AssertionError("empty window batch must not execute the merge")
+
+    monkeypatch.setattr(mysql_io, "write_dataframe", fail_write)
+    monkeypatch.setattr(
+        mysql_io,
+        "_execute_window_insert_ignore",
+        fail_merge,
+        raising=False,
+    )
+
+    assert mysql_io.write_stream_window_metrics(frame, _mysql_config()) == 0
+
+
+def test_write_stream_window_metrics_overwrites_stage_and_returns_new_count(
+    spark: SparkSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = _window_metric_frame(spark)
+    config = _mysql_config(password="secret")
+    calls: list[str] = []
+    captured: dict[str, object] = {}
+
+    def fake_write(
+        df: DataFrame,
+        table_name: str,
+        mode: str,
+        actual_config: MySQLConfig,
+    ) -> None:
+        calls.append("stage")
+        captured["df"] = df
+        captured["columns"] = df.columns
+        captured["rows"] = df.orderBy("model_version").collect()
+        captured["table_name"] = table_name
+        captured["mode"] = mode
+        captured["config"] = actual_config
+
+    def fake_merge(actual_spark: SparkSession, actual_config: MySQLConfig) -> int:
+        calls.append("merge")
+        captured["execute_spark"] = actual_spark
+        captured["execute_config"] = actual_config
+        return 1
+
+    monkeypatch.setattr(mysql_io, "write_dataframe", fake_write)
+    monkeypatch.setattr(
+        mysql_io,
+        "_execute_window_insert_ignore",
+        fake_merge,
+        raising=False,
+    )
+
+    inserted = mysql_io.write_stream_window_metrics(frame, config)
+
+    assert inserted == 1
+    assert calls == ["stage", "merge"]
+    assert captured["df"] is frame
+    assert captured["columns"] == list(WINDOW_METRIC_COLUMNS)
+    assert captured["table_name"] == "stream_window_metrics_stage"
+    assert captured["mode"] == "overwrite"
+    assert captured["config"] is config
+    assert captured["execute_spark"] is frame.sparkSession
+    assert captured["execute_config"] is config
+    rows = captured["rows"]
+    assert isinstance(rows, list)
+    assert [row.model_version for row in rows] == ["v1", "v2"]
+    assert rows[0].event_count == 4
+    assert rows[0].avg_probability_default == pytest.approx(0.475)
+    assert rows[1].high_risk_count == 0
+
+
+def test_stream_window_metrics_merge_sql_is_insert_ignore_over_contract_columns() -> None:
+    sql = mysql_io._STREAM_WINDOW_METRICS_INSERT_SQL
+
+    assert sql.startswith("INSERT IGNORE INTO stream_window_metrics")
+    assert "FROM stream_window_metrics_stage" in sql
+    for column in WINDOW_METRIC_COLUMNS:
+        assert sql.count(column) >= 2
+
+
+def test_execute_window_insert_ignore_uses_jdbc_driver_and_returns_update_count(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    config = _mysql_config(password="secret")
+    calls: dict[str, object] = {}
+
+    class FakeStatement:
+        def executeUpdate(self, sql: str) -> int:
+            calls["sql"] = sql
+            return 3
+
+        def close(self) -> None:
+            calls["statement_closed"] = True
+
+    class FakeConnection:
+        def createStatement(self) -> FakeStatement:
+            return FakeStatement()
+
+        def close(self) -> None:
+            calls["connection_closed"] = True
+
+    class FakeDriverManager:
+        @staticmethod
+        def getConnection(url: str, user: str, password: str) -> FakeConnection:
+            calls["connection"] = (url, user, password)
+            return FakeConnection()
+
+    class FakeClass:
+        @staticmethod
+        def forName(name: str) -> None:
+            calls["driver"] = name
+
+    fake_jvm = SimpleNamespace(
+        java=SimpleNamespace(
+            lang=SimpleNamespace(Class=FakeClass),
+            sql=SimpleNamespace(DriverManager=FakeDriverManager()),
+        )
+    )
+    fake_spark = SimpleNamespace(sparkContext=SimpleNamespace(_jvm=fake_jvm))
+
+    result = mysql_io._execute_window_insert_ignore(  # type: ignore[attr-defined]
+        fake_spark,  # type: ignore[arg-type]
+        config,
+    )
+
+    assert result == 3
+    assert calls["driver"] == mysql_io.JDBC_DRIVER
+    assert calls["connection"] == (jdbc_url(config), "credit_user", "secret")
+    assert calls["sql"] == mysql_io._STREAM_WINDOW_METRICS_INSERT_SQL
     assert calls["statement_closed"] is True
     assert calls["connection_closed"] is True
     assert "secret" not in capsys.readouterr().out

@@ -52,3 +52,10 @@ streaming:
   checkpoint_path: data/checkpoints/stream_predictions
   trigger_interval_seconds: 5
   starting_offsets: earliest
+
+window:
+  checkpoint_path: data/checkpoints/stream_windows
+  trigger_interval_seconds: 5
+  starting_offsets: earliest
+  window_duration: "10 seconds"
+  watermark_delay: "20 seconds"

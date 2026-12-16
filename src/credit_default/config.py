@@ -32,6 +32,7 @@ MYSQL_ENV_KEYS = (
 )
 
 _TOPIC_PATTERN = re.compile(r"[A-Za-z0-9._-]+")
+_SPARK_INTERVAL_PATTERN = re.compile(r"[1-9][0-9]* (?:seconds|minutes)")
 _DEFAULT_REPLAY_START_TIME = "2026-12-13T10:00:00+08:00"
 
 
@@ -153,6 +154,29 @@ class StreamingConfig:
 
 
 @dataclass(frozen=True)
+class WindowConfig:
+    checkpoint_path: str = "data/checkpoints/stream_windows"
+    trigger_interval_seconds: int = 5
+    starting_offsets: str = "earliest"
+    window_duration: str = "10 seconds"
+    watermark_delay: str = "20 seconds"
+
+    def __post_init__(self) -> None:
+        _validate_checkpoint_path(self.checkpoint_path, "window.checkpoint_path")
+        _validate_non_bool_int(
+            self.trigger_interval_seconds,
+            "window.trigger_interval_seconds",
+            minimum=1,
+        )
+        if self.starting_offsets not in {"earliest", "latest"}:
+            raise ValueError(
+                "window.starting_offsets must be earliest or latest"
+            )
+        _validate_spark_interval(self.window_duration, "window.window_duration")
+        _validate_spark_interval(self.watermark_delay, "window.watermark_delay")
+
+
+@dataclass(frozen=True)
 class AppConfig:
     app_env: str
     project_root: Path
@@ -167,6 +191,7 @@ class AppConfig:
     kafka: KafkaConfig = field(default_factory=KafkaConfig)
     replay: ReplayConfig = field(default_factory=ReplayConfig)
     streaming: StreamingConfig = field(default_factory=StreamingConfig)
+    window: WindowConfig = field(default_factory=WindowConfig)
 
 
 def mysql_environ(environ: Mapping[str, str]) -> dict[str, str]:
@@ -215,20 +240,32 @@ def _validate_non_bool_int(
     return value
 
 
-def _validate_streaming_checkpoint_path(value: object) -> str:
+def _validate_checkpoint_path(value: object, field_name: str) -> str:
     if (
         not isinstance(value, str)
         or not value
         or value != value.strip()
         or "\x00" in value
     ):
-        raise ValueError("streaming.checkpoint_path must be a non-empty path or URI")
+        raise ValueError(f"{field_name} must be a non-empty path or URI")
     parsed = urlparse(value)
     path_text = parsed.path if parsed.scheme else value
     if path_text in {".", ".."} or any(
         part in {".", ".."} for part in Path(path_text).parts
     ):
-        raise ValueError("streaming.checkpoint_path must not contain . or .. segments")
+        raise ValueError(f"{field_name} must not contain . or .. segments")
+    return value
+
+
+def _validate_streaming_checkpoint_path(value: object) -> str:
+    return _validate_checkpoint_path(value, "streaming.checkpoint_path")
+
+
+def _validate_spark_interval(value: object, field_name: str) -> str:
+    if not isinstance(value, str) or _SPARK_INTERVAL_PATTERN.fullmatch(value) is None:
+        raise ValueError(
+            f"{field_name} must be a positive integer followed by seconds or minutes"
+        )
     return value
 
 
@@ -434,6 +471,32 @@ def _load_streaming_config(raw_streaming: Mapping[str, object]) -> StreamingConf
     )
 
 
+def _load_window_config(raw_window: Mapping[str, object]) -> WindowConfig:
+    defaults = WindowConfig()
+    return WindowConfig(
+        checkpoint_path=raw_window.get(
+            "checkpoint_path",
+            defaults.checkpoint_path,
+        ),
+        trigger_interval_seconds=raw_window.get(
+            "trigger_interval_seconds",
+            defaults.trigger_interval_seconds,
+        ),
+        starting_offsets=raw_window.get(
+            "starting_offsets",
+            defaults.starting_offsets,
+        ),
+        window_duration=raw_window.get(
+            "window_duration",
+            defaults.window_duration,
+        ),
+        watermark_delay=raw_window.get(
+            "watermark_delay",
+            defaults.watermark_delay,
+        ),
+    )
+
+
 def load_config(
     env_file: str | Path | None = None,
     config_path: str | Path | None = None,
@@ -467,6 +530,7 @@ def load_config(
     raw_kafka = _mapping_section(raw, "kafka")
     raw_replay = _mapping_section(raw, "replay")
     raw_streaming = _mapping_section(raw, "streaming")
+    raw_window = _mapping_section(raw, "window")
     split = _validate_split(
         SplitConfig(
             seed=int(overrides.get("SPLIT_SEED", raw_split["seed"])),
@@ -511,4 +575,5 @@ def load_config(
         kafka=_load_kafka_config(raw_kafka, overrides),
         replay=_load_replay_config(raw_replay),
         streaming=_load_streaming_config(raw_streaming),
+        window=_load_window_config(raw_window),
     )

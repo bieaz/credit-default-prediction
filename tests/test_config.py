@@ -294,7 +294,7 @@ def test_invalid_model_config_raises_value_error(tmp_path, field_name, value):
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
-from credit_default.config import KafkaConfig, ReplayConfig, StreamingConfig
+from credit_default.config import KafkaConfig, ReplayConfig, StreamingConfig, WindowConfig
 
 
 def _write_config_with_section(path: Path, section: str, body: str) -> Path:
@@ -385,6 +385,113 @@ def test_streaming_yaml_section_is_parsed_and_validated(tmp_path):
     )
     assert config.streaming.trigger_interval_seconds == 15
     assert config.streaming.starting_offsets == "latest"
+
+
+def test_window_config_defaults_are_backward_compatible(tmp_path):
+    config = load_config(
+        config_path=_write_config(tmp_path / "legacy-window.yaml"),
+        environ={},
+    )
+
+    assert config.window == WindowConfig()
+    assert config.window.checkpoint_path == "data/checkpoints/stream_windows"
+    assert config.window.trigger_interval_seconds == 5
+    assert config.window.starting_offsets == "earliest"
+    assert config.window.window_duration == "10 seconds"
+    assert config.window.watermark_delay == "20 seconds"
+
+
+def test_local_and_yarn_configs_load_identical_window_sections():
+    local = load_config(config_path="configs/local.yaml", environ={})
+    yarn = load_config(config_path="configs/yarn.yaml", environ={})
+
+    assert local.window == yarn.window
+    assert local.window == WindowConfig()
+
+
+def test_window_yaml_section_is_parsed_and_validated(tmp_path):
+    path = _write_config_with_section(
+        tmp_path / "window.yaml",
+        "window",
+        "  checkpoint_path: hdfs://localhost:9000/data/checkpoints/s6_custom\n"
+        "  trigger_interval_seconds: 15\n"
+        "  starting_offsets: latest\n"
+        '  window_duration: "5 minutes"\n'
+        '  watermark_delay: "45 seconds"\n',
+    )
+
+    config = load_config(config_path=path, environ={})
+
+    assert config.window.checkpoint_path == (
+        "hdfs://localhost:9000/data/checkpoints/s6_custom"
+    )
+    assert config.window.trigger_interval_seconds == 15
+    assert config.window.starting_offsets == "latest"
+    assert config.window.window_duration == "5 minutes"
+    assert config.window.watermark_delay == "45 seconds"
+
+
+@pytest.mark.parametrize(
+    ("field_name", "value"),
+    [
+        ("checkpoint_path", ""),
+        ("checkpoint_path", "   "),
+        ("checkpoint_path", " data/checkpoints/s6"),
+        ("checkpoint_path", "data/checkpoints/s6 "),
+        ("checkpoint_path", "."),
+        ("checkpoint_path", ".."),
+        ("checkpoint_path", "data/../checkpoints/s6"),
+        ("checkpoint_path", "data/checkpoints/\x00s6"),
+        ("checkpoint_path", None),
+        ("trigger_interval_seconds", 0),
+        ("trigger_interval_seconds", -1),
+        ("trigger_interval_seconds", True),
+        ("trigger_interval_seconds", 1.5),
+        ("trigger_interval_seconds", "5"),
+        ("starting_offsets", ""),
+        ("starting_offsets", "beginning"),
+        ("starting_offsets", "Earliest"),
+        ("starting_offsets", None),
+        ("window_duration", ""),
+        ("window_duration", "10"),
+        ("window_duration", "0 seconds"),
+        ("window_duration", "-1 seconds"),
+        ("window_duration", "1.5 seconds"),
+        ("window_duration", "1 second"),
+        ("window_duration", "10 hours"),
+        ("window_duration", "10 seconds "),
+        ("window_duration", " 10 seconds"),
+        ("window_duration", 10),
+        ("window_duration", True),
+        ("window_duration", None),
+        ("watermark_delay", ""),
+        ("watermark_delay", "20"),
+        ("watermark_delay", "0 seconds"),
+        ("watermark_delay", "-5 seconds"),
+        ("watermark_delay", "2.5 minutes"),
+        ("watermark_delay", "1 minute"),
+        ("watermark_delay", "20 days"),
+        ("watermark_delay", "20 seconds "),
+        ("watermark_delay", 20),
+        ("watermark_delay", False),
+        ("watermark_delay", None),
+    ],
+)
+def test_invalid_window_configuration_raises_value_error(field_name, value):
+    with pytest.raises(ValueError):
+        replace(WindowConfig(), **{field_name: value})
+
+
+def test_invalid_window_yaml_types_raise_value_error(tmp_path):
+    path = _write_config_with_section(
+        tmp_path / "invalid-window.yaml",
+        "window",
+        "  checkpoint_path: data/checkpoints/s6\n"
+        "  window_duration: true\n",
+    )
+
+    with pytest.raises(ValueError):
+        load_config(config_path=path, environ={})
 
 
 @pytest.mark.parametrize(

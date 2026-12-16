@@ -44,6 +44,7 @@ from credit_default.schemas import (
     RAW_MESSAGE_SCHEMA,
     RAW_MESSAGE_SCHEMA_VERSION,
     RISK_BANDS,
+    WINDOW_METRIC_COLUMNS,
 )
 
 
@@ -118,3 +119,16 @@ def test_kafka_timestamp_format_parses_offset_and_utc(spark):
     assert len(parsed) == 2
     assert all(value is not None for value in parsed)
     assert parsed[0] == parsed[1]
+
+def test_window_metric_columns_have_fixed_order():
+    assert WINDOW_METRIC_COLUMNS == (
+        "window_start",
+        "window_end",
+        "model_version",
+        "event_count",
+        "default_count",
+        "avg_probability_default",
+        "low_risk_count",
+        "medium_risk_count",
+        "high_risk_count",
+    )

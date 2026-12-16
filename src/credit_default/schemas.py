@@ -73,3 +73,16 @@ PREDICTION_MESSAGE_SCHEMA = StructType(
 PREDICTION_MESSAGE_COLUMNS = tuple(
     field.name for field in PREDICTION_MESSAGE_SCHEMA.fields
 )
+
+
+WINDOW_METRIC_COLUMNS = (
+    "window_start",
+    "window_end",
+    "model_version",
+    "event_count",
+    "default_count",
+    "avg_probability_default",
+    "low_risk_count",
+    "medium_risk_count",
+    "high_risk_count",
+)

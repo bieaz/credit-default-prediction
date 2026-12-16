@@ -9,7 +9,7 @@
 - MySQL：保存 EDA、模型评估、预测和窗口结果；
 - Dashboard：以轻量图表展示实时推理结果。
 
-当前处于 **S5 在线推理** 阶段，S4 模拟流与 Kafka 已于 2026-12-15 经用户验收完成；S5 正在实现并验证在线推理、MySQL 幂等写入、prediction topic 发布与 checkpoint 恢复。
+当前处于 **S6 Watermark 与窗口聚合** 阶段，S5 在线推理已于 2026-12-16 经用户验收完成；S6 已完成预测事件时间窗口、Watermark 去重、迟到丢弃、MySQL 幂等写入与 checkpoint 恢复的实现和真实验证，当前待验收。
 
 ## 技术栈
 
@@ -256,6 +256,57 @@ checkpoint 复用规则：
 MySQL 的 `stream_predictions_stage` 只允许单个 S5 流查询写入；不要对同一个 MySQL 数据库并发运行多个 S5 流查询，以免批次级 staging 覆盖互相干扰。
 
 实现与验证记录见 `docs/dev-log/2026-12-15-S5-online-inference.md` 和 `reports/s5/experiment-report-outline.md`。
+
+## S6 Watermark 与窗口聚合运行
+
+S6 保留 S5 `jobs/streaming_app.py` 不变，新增独立的 `jobs/window_app.py` 与 `scripts/run_window.sh`。窗口任务只消费 `credit_predictions` topic，不加载模型、不读取原始 topic，也不写入 `stream_predictions`；它按预测消息的 `event_time` 声明 Watermark，在 Watermark 状态范围内去重，把已完成的窗口聚合结果幂等写入 MySQL `stream_window_metrics`。运行前先确认 `bash scripts/cluster.sh status` 五项均为 OK、MySQL 10 张表已初始化，并确保 prediction topic 已有 S5 发布的预测消息。
+
+默认窗口参数为 `window_duration="10 seconds"`、`watermark_delay="20 seconds"`、触发间隔 `5 seconds`，默认独立 checkpoint 为 `data/checkpoints/stream_windows`。窗口区间固定为左闭右开 `[window_start, window_end)`。
+
+local 单次运行（`--once` 使用 `availableNow` 处理启动时已有数据后退出）：
+
+```bash
+bash scripts/run_window.sh configs/local.yaml --once
+```
+
+YARN 单次运行：
+
+```bash
+bash scripts/run_window.sh configs/yarn.yaml --once
+```
+
+持续运行 local 窗口任务时省略 `--once`：
+
+```bash
+bash scripts/run_window.sh configs/local.yaml
+```
+
+脚本支持透传 `--checkpoint-path PATH`、`--starting-offsets earliest|latest`、`--window-duration INTERVAL`、`--watermark-delay INTERVAL` 和 `--once`。运行前会校验配置、参数和 checkpoint；参数或配置错误退出 `2`，运行失败退出 `1`，用户中断退出 `130`，成功退出 `0`。
+
+短窗口改参示例（必须同时使用新 checkpoint 与隔离的事件时间范围）：
+
+```bash
+bash scripts/run_window.sh configs/local.yaml \
+  --checkpoint-path data/checkpoints/stream_windows_5s_10s \
+  --window-duration "5 seconds" \
+  --watermark-delay "10 seconds" \
+  --once
+```
+
+Watermark 与迟到记录规则：
+
+- Watermark 和窗口划分只使用 `event_time`，不使用 `ingest_time` 或 `prediction_time`；Spark 会话时区固定为 `Asia/Shanghai`。
+- `append` 模式只在 Watermark 推进并超过窗口结束时间后发射该窗口；需要后续更晚的 `event_time` 事件推进 Watermark。`--once` 若没有更晚事件，末尾窗口保持待完成属于预期行为。
+- 超过 Watermark 的迟到事件不会进入窗口结果，也不会写入 MySQL；运行日志中的 `window_progress` 会输出 `batch_id`、`numInputRows` 和各 state operator 的 `numRowsTotal`、`numRowsDroppedByWatermark`，不另设 DLQ。
+
+checkpoint 与幂等规则：
+
+- 同一配置复用同一 checkpoint 时只处理 checkpoint 之后的新 Kafka offset，并恢复未完成窗口状态；
+- 修改 `window_duration` 或 `watermark_delay` 必须显式使用新的 checkpoint，同时隔离事件时间范围；脚本不会自动删除、清空或重置 checkpoint，也不会修改或重建 Kafka topic；
+- 使用新 checkpoint 重放相同窗口时，MySQL 通过 `(window_start, window_end, model_version)` 主键与 `INSERT IGNORE` 保持幂等，不会新增重复窗口行；
+- MySQL 的 `stream_window_metrics_stage` 只允许单个 S6 窗口查询写入；不要对同一个 MySQL 数据库并发运行多个 S6 窗口流查询，以免批次级 staging 覆盖互相干扰。
+
+实现与验证记录见 `docs/dev-log/2026-12-16-S6-watermark-windows.md` 和 `reports/s6/experiment-report-outline.md`。
 
 ## 文档入口
 
