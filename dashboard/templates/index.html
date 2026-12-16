@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>信用卡违约风险实时看板</title>
+  <link rel="stylesheet" href="/static/dashboard.css">
+</head>
+<body data-poll-interval-ms="{{ poll_interval_ms }}">
+  <header class="topbar">
+    <div class="brand-block">
+      <p class="eyebrow">Credit Default Prediction</p>
+      <h1>实时风险看板</h1>
+      <p class="subtitle">在线预测与已完成窗口指标 · 只读展示</p>
+    </div>
+    <div class="status-strip" aria-label="Dashboard 状态">
+      <div class="status-item">
+        <span class="status-label">当前模型</span>
+        <strong id="model-version">{{ model_version }}</strong>
+      </div>
+      <div class="status-item">
+        <span class="status-label">最后刷新</span>
+        <strong id="last-refreshed">等待刷新</strong>
+      </div>
+      <div class="status-item">
+        <span class="status-label">数据库状态</span>
+        <strong id="database-status" class="status-pill status-pending">连接中</strong>
+      </div>
+    </div>
+  </header>
+
+  <main class="dashboard-shell">
+    <div id="error-banner" class="error-banner" role="alert" hidden></div>
+
+    <section class="metric-grid" aria-label="核心指标">
+      <article class="metric-card">
+        <span class="metric-label">预测总数</span>
+        <strong id="prediction-count" class="metric-value">--</strong>
+        <span class="metric-hint">当前模型全量记录</span>
+      </article>
+      <article class="metric-card">
+        <span class="metric-label">平均违约概率</span>
+        <strong id="avg-probability" class="metric-value">--</strong>
+        <span class="metric-hint">全部在线预测均值</span>
+      </article>
+      <article class="metric-card">
+        <span class="metric-label">已完成窗口</span>
+        <strong id="completed-window-count" class="metric-value">--</strong>
+        <span class="metric-hint">Watermark 发射结果</span>
+      </article>
+      <article class="metric-card metric-card-wide">
+        <span class="metric-label">最新预测时间</span>
+        <strong id="summary-latest-prediction-time" class="metric-time">--</strong>
+        <span class="metric-hint">prediction_time</span>
+      </article>
+      <article class="metric-card metric-card-wide">
+        <span class="metric-label">最新窗口结束时间</span>
+        <strong id="summary-latest-window-end" class="metric-time">--</strong>
+        <span class="metric-hint">window_end</span>
+      </article>
+    </section>
+
+    <section class="chart-grid" aria-label="风险与窗口图表">
+      <article class="panel chart-panel">
+        <div class="panel-heading">
+          <div>
+            <h2>风险分布</h2>
+            <p>当前模型预测结果的 LOW / MEDIUM / HIGH 分布</p>
+          </div>
+        </div>
+        <div id="risk-chart" class="chart" role="img" aria-label="风险分布柱状图"></div>
+      </article>
+      <article class="panel chart-panel chart-panel-wide">
+        <div class="panel-heading">
+          <div>
+            <h2>最近窗口趋势</h2>
+            <p>按 window_end 升序展示平均违约概率与事件数</p>
+          </div>
+        </div>
+        <div id="trend-chart" class="chart" role="img" aria-label="窗口趋势图"></div>
+      </article>
+    </section>
+
+    <section class="panel latest-window-panel" aria-labelledby="latest-window-title">
+      <div class="panel-heading">
+        <div>
+          <h2 id="latest-window-title">最新窗口指标</h2>
+          <p>最新一个已完成窗口的九项固定指标</p>
+        </div>
+      </div>
+      <div id="latest-window-empty" class="empty-state">暂无已完成窗口数据</div>
+      <dl id="latest-window-content" class="metric-detail-grid" hidden>
+        <div><dt>window_start</dt><dd id="latest-window-start">--</dd></div>
+        <div><dt>window_end</dt><dd id="latest-window-end">--</dd></div>
+        <div><dt>model_version</dt><dd id="latest-window-model">--</dd></div>
+        <div><dt>event_count</dt><dd id="latest-window-events">--</dd></div>
+        <div><dt>default_count</dt><dd id="latest-window-defaults">--</dd></div>
+        <div><dt>avg_probability_default</dt><dd id="latest-window-avg">--</dd></div>
+        <div><dt>low_risk_count</dt><dd id="latest-window-low">--</dd></div>
+        <div><dt>medium_risk_count</dt><dd id="latest-window-medium">--</dd></div>
+        <div><dt>high_risk_count</dt><dd id="latest-window-high">--</dd></div>
+      </dl>
+    </section>
+
+    <section class="panel predictions-panel" aria-labelledby="predictions-title">
+      <div class="panel-heading">
+        <div>
+          <h2 id="predictions-title">最近预测记录</h2>
+          <p>按 prediction_time 与 application_id 倒序展示</p>
+        </div>
+        <span class="table-scroll-hint">左右滚动查看全部字段</span>
+      </div>
+      <div id="predictions-empty" class="empty-state">暂无预测记录</div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>schema_version</th>
+              <th>application_id</th>
+              <th>event_time</th>
+              <th>ingest_time</th>
+              <th>prediction_time</th>
+              <th>probability_default</th>
+              <th>prediction</th>
+              <th>risk_band</th>
+              <th>model_version</th>
+            </tr>
+          </thead>
+          <tbody id="predictions-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>只读连接 MySQL · 不启动 Spark · 本地离线资源</span>
+  </footer>
+
+  <script src="/static/vendor/echarts.min.js" defer></script>
+  <script src="/static/dashboard.js" defer></script>
+</body>
+</html>

@@ -177,6 +177,52 @@ class WindowConfig:
 
 
 @dataclass(frozen=True)
+class DashboardConfig:
+    host: str = "127.0.0.1"
+    port: int = 8050
+    poll_interval_ms: int = 2000
+    recent_predictions_limit: int = 10
+    recent_windows_limit: int = 12
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.host, str)
+            or not self.host
+            or self.host != self.host.strip()
+            or "\x00" in self.host
+        ):
+            raise ValueError(
+                "dashboard.host must be a non-empty string without surrounding whitespace"
+            )
+        _validate_non_bool_int(self.port, "dashboard.port", minimum=1)
+        if self.port > 65535:
+            raise ValueError("dashboard.port must be at most 65535")
+        _validate_non_bool_int(
+            self.poll_interval_ms,
+            "dashboard.poll_interval_ms",
+            minimum=500,
+        )
+        if self.poll_interval_ms > 60000:
+            raise ValueError("dashboard.poll_interval_ms must be at most 60000")
+        _validate_non_bool_int(
+            self.recent_predictions_limit,
+            "dashboard.recent_predictions_limit",
+            minimum=1,
+        )
+        if self.recent_predictions_limit > 100:
+            raise ValueError(
+                "dashboard.recent_predictions_limit must be at most 100"
+            )
+        _validate_non_bool_int(
+            self.recent_windows_limit,
+            "dashboard.recent_windows_limit",
+            minimum=1,
+        )
+        if self.recent_windows_limit > 100:
+            raise ValueError("dashboard.recent_windows_limit must be at most 100")
+
+
+@dataclass(frozen=True)
 class AppConfig:
     app_env: str
     project_root: Path
@@ -192,6 +238,7 @@ class AppConfig:
     replay: ReplayConfig = field(default_factory=ReplayConfig)
     streaming: StreamingConfig = field(default_factory=StreamingConfig)
     window: WindowConfig = field(default_factory=WindowConfig)
+    dashboard: DashboardConfig = field(default_factory=DashboardConfig)
 
 
 def mysql_environ(environ: Mapping[str, str]) -> dict[str, str]:
@@ -497,6 +544,27 @@ def _load_window_config(raw_window: Mapping[str, object]) -> WindowConfig:
     )
 
 
+
+def _load_dashboard_config(raw_dashboard: Mapping[str, object]) -> DashboardConfig:
+    defaults = DashboardConfig()
+    return DashboardConfig(
+        host=raw_dashboard.get("host", defaults.host),
+        port=raw_dashboard.get("port", defaults.port),
+        poll_interval_ms=raw_dashboard.get(
+            "poll_interval_ms",
+            defaults.poll_interval_ms,
+        ),
+        recent_predictions_limit=raw_dashboard.get(
+            "recent_predictions_limit",
+            defaults.recent_predictions_limit,
+        ),
+        recent_windows_limit=raw_dashboard.get(
+            "recent_windows_limit",
+            defaults.recent_windows_limit,
+        ),
+    )
+
+
 def load_config(
     env_file: str | Path | None = None,
     config_path: str | Path | None = None,
@@ -531,6 +599,7 @@ def load_config(
     raw_replay = _mapping_section(raw, "replay")
     raw_streaming = _mapping_section(raw, "streaming")
     raw_window = _mapping_section(raw, "window")
+    raw_dashboard = _mapping_section(raw, "dashboard")
     split = _validate_split(
         SplitConfig(
             seed=int(overrides.get("SPLIT_SEED", raw_split["seed"])),
@@ -576,4 +645,5 @@ def load_config(
         replay=_load_replay_config(raw_replay),
         streaming=_load_streaming_config(raw_streaming),
         window=_load_window_config(raw_window),
+        dashboard=_load_dashboard_config(raw_dashboard),
     )

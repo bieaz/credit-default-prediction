@@ -294,7 +294,13 @@ def test_invalid_model_config_raises_value_error(tmp_path, field_name, value):
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
-from credit_default.config import KafkaConfig, ReplayConfig, StreamingConfig, WindowConfig
+from credit_default.config import (
+    DashboardConfig,
+    KafkaConfig,
+    ReplayConfig,
+    StreamingConfig,
+    WindowConfig,
+)
 
 
 def _write_config_with_section(path: Path, section: str, body: str) -> Path:
@@ -708,3 +714,91 @@ def test_env_override_causing_duplicate_topics_raises_value_error():
             config_path="configs/local.yaml",
             environ={"KAFKA_RAW_TOPIC": "credit_predictions"},
         )
+
+
+def test_dashboard_config_defaults_are_backward_compatible(tmp_path):
+    config = load_config(
+        config_path=_write_config(tmp_path / "legacy-dashboard.yaml"),
+        environ={},
+    )
+
+    assert config.dashboard == DashboardConfig()
+    assert config.dashboard.host == "127.0.0.1"
+    assert config.dashboard.port == 8050
+    assert config.dashboard.poll_interval_ms == 2000
+    assert config.dashboard.recent_predictions_limit == 10
+    assert config.dashboard.recent_windows_limit == 12
+
+
+def test_local_and_yarn_configs_load_identical_dashboard_sections():
+    local = load_config(config_path="configs/local.yaml", environ={})
+    yarn = load_config(config_path="configs/yarn.yaml", environ={})
+
+    assert local.dashboard == yarn.dashboard
+    assert local.dashboard == DashboardConfig()
+
+
+def test_dashboard_yaml_section_is_parsed_and_validated(tmp_path):
+    path = _write_config_with_section(
+        tmp_path / "dashboard.yaml",
+        "dashboard",
+        "  host: 0.0.0.0\n"
+        "  port: 18050\n"
+        "  poll_interval_ms: 5000\n"
+        "  recent_predictions_limit: 25\n"
+        "  recent_windows_limit: 40\n",
+    )
+
+    config = load_config(config_path=path, environ={})
+
+    assert config.dashboard.host == "0.0.0.0"
+    assert config.dashboard.port == 18050
+    assert config.dashboard.poll_interval_ms == 5000
+    assert config.dashboard.recent_predictions_limit == 25
+    assert config.dashboard.recent_windows_limit == 40
+
+
+@pytest.mark.parametrize(
+    ("field_name", "value"),
+    [
+        ("host", ""),
+        ("host", "   "),
+        ("host", " localhost"),
+        ("host", "localhost "),
+        ("host", "bad\x00host"),
+        ("host", None),
+        ("port", 0),
+        ("port", 65536),
+        ("port", True),
+        ("port", 1.5),
+        ("port", "8050"),
+        ("port", None),
+        ("poll_interval_ms", 499),
+        ("poll_interval_ms", 60001),
+        ("poll_interval_ms", True),
+        ("poll_interval_ms", 2.5),
+        ("poll_interval_ms", "2000"),
+        ("recent_predictions_limit", 0),
+        ("recent_predictions_limit", 101),
+        ("recent_predictions_limit", True),
+        ("recent_predictions_limit", "10"),
+        ("recent_windows_limit", 0),
+        ("recent_windows_limit", 101),
+        ("recent_windows_limit", False),
+        ("recent_windows_limit", "12"),
+    ],
+)
+def test_invalid_dashboard_configuration_raises_value_error(field_name, value):
+    with pytest.raises(ValueError):
+        replace(DashboardConfig(), **{field_name: value})
+
+
+def test_invalid_dashboard_yaml_types_raise_value_error(tmp_path):
+    path = _write_config_with_section(
+        tmp_path / "invalid-dashboard.yaml",
+        "dashboard",
+        "  port: '8050'\n",
+    )
+
+    with pytest.raises(ValueError):
+        load_config(config_path=path, environ={})

@@ -59,3 +59,10 @@ window:
   starting_offsets: earliest
   window_duration: "10 seconds"
   watermark_delay: "20 seconds"
+
+dashboard:
+  host: 127.0.0.1
+  port: 8050
+  poll_interval_ms: 2000
+  recent_predictions_limit: 10
+  recent_windows_limit: 12

@@ -9,7 +9,7 @@
 - MySQL：保存 EDA、模型评估、预测和窗口结果；
 - Dashboard：以轻量图表展示实时推理结果。
 
-当前处于 **S6 Watermark 与窗口聚合** 阶段，S5 在线推理已于 2026-12-16 经用户验收完成；S6 已完成预测事件时间窗口、Watermark 去重、迟到丢弃、MySQL 幂等写入与 checkpoint 恢复的实现和真实验证，当前待验收。
+当前处于 **S7 图表与端到端联调** 阶段，S6 已于 2026-12-16 经用户验收完成；S7 在 S6 基础上提供只读 Dashboard、启动与端到端演示脚本，并验证真实 Kafka → S5 → prediction topic → S6 → MySQL → Dashboard 链路，当前待验收。
 
 ## 技术栈
 
@@ -307,6 +307,90 @@ checkpoint 与幂等规则：
 - MySQL 的 `stream_window_metrics_stage` 只允许单个 S6 窗口查询写入；不要对同一个 MySQL 数据库并发运行多个 S6 窗口流查询，以免批次级 staging 覆盖互相干扰。
 
 实现与验证记录见 `docs/dev-log/2026-12-16-S6-watermark-windows.md` 和 `reports/s6/experiment-report-outline.md`。
+
+## S7 Dashboard 与端到端联调
+
+S7 提供轻量的只读 Flask Dashboard 与完全离线的本地 ECharts 页面。Dashboard 只查询 MySQL 的 `stream_predictions` 与 `stream_window_metrics`，按 `config.model.model_version` 过滤当前模型数据；它不启动 Spark/JVM、不写入数据库、不读取 staging 表，也不依赖 CDN 或前端构建流程。
+
+### 启动前置条件
+
+- `bash scripts/cluster.sh status` 中 HDFS、YARN、ZooKeeper、Kafka 与 MySQL 五项均为 OK；
+- Kafka 原始 topic、prediction topic 和 smoke topic 已存在，MySQL 10 张业务表已初始化（S7 脚本不会自动创建、删除或重置它们）；
+- `.env` 与配置中的 MySQL、Kafka 和模型路径有效，S3 模型产物完整；
+- 本地完整演示要求配置中的 `spark.master` 以 `local` 开头；YARN 演示使用现有 S5/S6 YARN 单次运行命令。
+
+### 单独启动 Dashboard
+
+```bash
+bash scripts/run_dashboard.sh configs/local.yaml
+```
+
+默认访问地址为 `http://127.0.0.1:8050`。可通过 `--host`、`--port` 覆盖地址，`--config PATH` 指定其他配置。健康检查为 `GET /healthz`，页面快照接口为 `GET /api/dashboard`；API 返回 `Cache-Control: no-store`，数据库不可用时返回通用 `503`，页面会保留上次成功快照并显示故障状态。
+
+### 本地端到端演示
+
+先确认集群、topic、MySQL 表与模型已就绪，再执行：
+
+```bash
+bash scripts/run_e2e_demo.sh configs/local.yaml \
+  --replay-limit 40 \
+  --replay-rate 0 \
+  --replay-start-time "2026-12-16T20:00:00+08:00" \
+  --stream-checkpoint data/checkpoints/s7_demo_stream_run1 \
+  --window-checkpoint data/checkpoints/s7_demo_windows_run1 \
+  --window-duration "10 seconds" \
+  --watermark-delay "20 seconds"
+```
+
+脚本会只启动本轮自有的 Dashboard、S5 与 S6 子进程，使用独立 checkpoint 与 `latest` offset，生成隔离 `event_time` 的临时回放配置。回放前脚本会等待 Dashboard `/healthz` 就绪，并等待 S5/S6 流查询完成初始化（日志出现 `KafkaMicroBatchStream: Initial offsets:`，或已检测到既有 checkpoint 的 `offsets/0`），避免 `latest` 起点把过早回放的事件跳过；启动等待默认最多 180 秒，可通过 `--startup-timeout` 调整。随后脚本回放有限事件并轮询 `/api/dashboard`，直到预测总数或已完成窗口数出现增量；等待增量默认最多 180 秒，可通过 `--increment-timeout` 调整。脚本退出时只停止自己启动的进程，不启动或停止集群，不清理 topic、checkpoint 或 MySQL 数据。
+
+### YARN 演示路径
+
+Dashboard 与 YARN 任务通过同一 MySQL 数据库衔接。可先用现有单次入口生成真实流式结果，再单独启动 Dashboard 查看：
+
+```bash
+bash scripts/run_stream.sh configs/yarn.yaml --once
+bash scripts/run_window.sh configs/yarn.yaml --once
+bash scripts/run_dashboard.sh configs/yarn.yaml
+```
+
+YARN 单次运行只处理启动时已有数据；若没有更晚事件推进 Watermark，末尾窗口保持待完成属于预期行为。
+
+### Dashboard 重启验证
+
+无需清空 MySQL 或 checkpoint，直接停止 Dashboard 进程后重新执行 `bash scripts/run_dashboard.sh configs/local.yaml`。Dashboard 每次请求都重新查询 MySQL，不依赖进程内缓存或 Spark checkpoint；重启后应继续显示同一模型版本、预测统计与窗口结果，从而验证数据已持久化。
+
+### 改参重跑与 checkpoint 边界
+
+同一组 `window_duration`、`watermark_delay` 可复用同一 checkpoint；复用只会处理 checkpoint 之后的新 Kafka offset，脚本不会自动删除或重置 checkpoint。修改 `window_duration` 或 `watermark_delay` 时必须同时创建新的 checkpoint 并使用隔离的事件时间范围，例如：
+
+```bash
+bash scripts/run_e2e_demo.sh configs/local.yaml \
+  --replay-limit 60 \
+  --replay-start-time "2026-12-16T21:00:00+08:00" \
+  --stream-checkpoint data/checkpoints/s7_demo_stream_run2 \
+  --window-checkpoint data/checkpoints/s7_demo_windows_5s_10s \
+  --window-duration "5 seconds" \
+  --watermark-delay "10 seconds"
+```
+
+新 checkpoint 与不同窗口参数产生的窗口会写入同一 MySQL 表，Dashboard 同时展示新旧窗口，旧数据不会被删除。演示脚本不会创建、删除或清空任何 Kafka topic 或 checkpoint；测试或人工清理只能在明确确认资源归属后单独执行。
+
+### 无增量与故障处理
+
+若脚本等待后报告“无增量”，先检查 Kafka、S5、S6 与 Dashboard 日志，并确认 MySQL 中已存在对应模型版本的数据；常见原因是同一 `(application_id, model_version)` 幂等键已存在、回放事件数量不足以推进 Watermark 完成窗口，或当前配置的 `model_version` 与预期不一致。不要通过清空共享 topic、checkpoint 或 MySQL 表来规避；应改用新的隔离事件时间范围、足够的事件数量和新 checkpoint 重新演示。
+
+### S7 真实集成测试
+
+真实 Kafka → S5 → prediction topic → S6 → MySQL → Flask 联调测试为 opt-in，仅在集群、Kafka 与 MySQL 可用时执行：
+
+```bash
+RUN_S7_INTEGRATION=1 .venv/bin/python -m pytest tests/integration/test_s7_e2e.py -q
+```
+
+测试只清理本轮自己创建的唯一 topic、临时 checkpoint 和唯一测试标识对应的 MySQL 行，不触碰默认运行数据；不会保存截图或创建 `reports/s7/evidence/`。
+
+实现与验证记录见 `docs/dev-log/2026-12-16-S7-dashboard-e2e.md` 和 `reports/s7/experiment-report-outline.md`。
 
 ## 文档入口
 
