@@ -10,6 +10,9 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-credit-default-spark-framework-design.md`
 
+**执行状态：** 已完成（2026-12-13 用户验收；基线提交 `0ef002a`）。
+**文档状态：** 已冻结（2026-12-19 统一归档；历史执行计划）。
+
 ## Global Constraints
 
 - 不提交真实密码、原始大数据、模型、checkpoint 和日志。
@@ -29,7 +32,7 @@
 
 ## File Structure
 
-`sql/schema.sql` will be created in S1. `scripts/build_pyfiles.sh` will be created when Spark packaging is first required, no earlier than S1.
+`sql/schema.sql` and `scripts/package_src.sh` were later created in S2; S0 does not create them.
 
 - Create: `.gitignore`
 - Create: `.env.example`
@@ -319,7 +322,7 @@ Expected: MySQL 使用 `.env` 中的账号执行只读 `SELECT 1`，不输出密
 - Modify: `docs/PROJECT_STATE.md`
 - Modify: `docs/README.md`
 - Modify: `docs/dev-log/2026-12-12-S0-foundation.md`
-- Create: `docs/learning/report.md`
+- Create: 历史关键决策记录（该记录已于 2026-12-19 随文档重构删除）
 
 **Interfaces:**
 - Consumes: 用户确认的 S1—S6 必做事项和作业后优先级；

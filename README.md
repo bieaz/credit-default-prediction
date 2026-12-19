@@ -6,10 +6,9 @@
 - Spark MLlib：特征工程、逻辑回归与 GBT 对比、保存完整 `PipelineModel`；
 - Kafka：将无标签申请数据改造为逐条追加的模拟流；
 - Structured Streaming：加载已保存模型进行在线推理，并输出逐条结果与窗口统计；
-- MySQL：保存 EDA、模型评估、预测和窗口结果；
-- Dashboard：以轻量图表展示实时推理结果。
+- MySQL：保存 EDA、模型评估、预测和窗口结果。
 
-当前处于 **S7 图表与端到端联调** 阶段，S6 已于 2026-12-16 经用户验收完成；S7 在 S6 基础上提供只读 Dashboard、启动与端到端演示脚本，并验证真实 Kafka → S5 → prediction topic → S6 → MySQL → Dashboard 链路，当前待验收。
+当前有效主线为 **S0—S7**：S0—S6 已完成实现、验证和用户验收；S7 图表与端到端联调已完成实现、定向测试、真实集成、本地演示和最终完整测试，当前处于“待验收”，等待用户复核。
 
 ## 技术栈
 
@@ -18,6 +17,7 @@
 - Hadoop/YARN 3.4.3
 - Kafka 3.2.1
 - MySQL 8.x
+- Flask 3.1.2、PyMySQL[rsa] 1.1.2、ECharts 5.6.0（S7 Dashboard）
 - Java 11、Scala 2.12
 
 ## Python 虚拟环境
@@ -37,7 +37,7 @@ source .venv/bin/activate
 bash scripts/check_env.sh
 ```
 
-依赖声明位于 `requirements.txt` 和 `requirements-dev.txt`，完整测试环境快照位于 `requirements.lock.txt`。`scripts/bootstrap_python_env.sh` 默认安装锁定文件并通过清华 PyPI 镜像解析包；可通过 `REQUIREMENTS_FILE` 临时指定其他依赖文件。PySpark 安装在 `.venv` 中，但 Spark 集群本身仍由 `/opt/spark` 提供；`.venv` 不会替代 Spark 安装目录。S3 完成后保留了固定模型依赖快照，S4 已补充并锁定 `kafka-python==3.0.13`。
+依赖声明位于 `requirements.txt` 和 `requirements-dev.txt`，完整环境快照位于 `requirements.lock.txt`。`scripts/bootstrap_python_env.sh` 默认安装锁定文件并通过清华 PyPI 镜像解析包；可通过 `REQUIREMENTS_FILE` 临时指定其他依赖文件。PySpark 安装在 `.venv` 中，但 Spark 集群本身仍由 `/opt/spark` 提供；`.venv` 不会替代 Spark 安装目录。
 
 ## 数据路径
 
@@ -61,19 +61,13 @@ HDFS 训练集：
 hdfs://localhost:9000/data/give-me-some-credit/raw/cs-training.csv
 ```
 
-清洗后的本地 Parquet 写入：
-
-```text
-data/cleaned/applications/
-```
-
-YARN 模式的清洗结果写入：
+清洗后的本地 Parquet 写入 `data/cleaned/applications/`；YARN 模式的清洗结果写入：
 
 ```text
 hdfs://localhost:9000/data/give-me-some-credit/cleaned/applications
 ```
 
-`cs-test.csv` 的标签列为空，不能直接用于有监督模型评估。后续应从训练集内部划分训练、验证和测试集；Kaggle 测试集主要用于模拟无标签线上申请流。
+S1 已在训练集内部完成固定的 70/15/15 划分。`cs-test.csv` 的标签列为空，只用于 S4 模拟无标签在线申请流，不能用于有监督模型评估。
 
 ## 目录结构
 
@@ -83,11 +77,11 @@ src/        公共 Python 模块
 jobs/       spark-submit 入口
 scripts/    环境检查、集群启停和运行辅助脚本
 sql/        MySQL 建表与查询脚本
-dashboard/  轻量实时图表
-tests/      测试
+tests/      单元测试、Shell 契约和真实集成测试
 data/       原始、清洗、回放与 checkpoint 数据（不提交）
 models/     模型产物（不提交）
-docs/       设计、计划、开发日志和学习问题
+reports/    S1—S6 运行摘要、EDA 图表和阶段报告提纲
+docs/       设计、计划、开发日志和数据说明
 ```
 
 ## 运行前置条件
@@ -98,7 +92,7 @@ docs/       设计、计划、开发日志和学习问题
 - 可用的 MySQL 服务；
 - 运行 `bash scripts/check_env.sh` 完成只读环境检查。
 
-真实密码只放入本地 `.env`，不得提交；可参考 `.env.example`。
+真实密码只放入本地 `.env`，不得提交；可参考 `.env.example`。配置项和环境变量说明见 `configs/README.md`。
 
 ## 一键启动本地集群
 
@@ -120,6 +114,22 @@ bash scripts/cluster.sh stop
 ```
 
 `start` 和 `stop` 都是幂等的；日志写入 `logs/cluster/`，该目录不提交到 Git。YARN、ZooKeeper 和 Kafka 通过 `setsid` 脱离当前 shell，关闭启动终端后仍会继续运行。MySQL 未运行时，脚本会在交互终端提示输入本机 sudo 密码。Kafka 启动默认最多尝试 3 次，用于处理 ZooKeeper 中旧 broker 临时节点尚未过期的重启场景；对应参数为 `KAFKA_START_ATTEMPTS`、`KAFKA_READY_TIMEOUT` 和 `KAFKA_RETRY_DELAY`。
+
+## S1 数据画像
+
+S1 使用显式 Schema 读取真实训练集和无标签测试集，生成可复核画像与固定划分信息：
+
+```bash
+bash scripts/run_s1_profile.sh configs/local.yaml
+```
+
+默认输出：
+
+```text
+reports/s1/data_profile.json
+```
+
+显式 Schema、缺失值口径、数据来源和 S1/S2/S4 数据契约见 `docs/data/credit-default-data.md`。
 
 ## S2 清洗与 EDA 运行
 
@@ -146,7 +156,7 @@ reports/figures/s2/*.png                   # 4 张 EDA 图
 MySQL credit_default.eda_*                 # 5 张 EDA 表
 ```
 
-实验报告提纲见 `reports/s2/experiment-report-outline.md`；开发过程记录见 `docs/dev-log/2026-12-14-S2-cleaning-eda.md`。
+清洗规则、固定分桶和 EDA 口径见 `docs/data/credit-default-data.md`；实验报告提纲见 `reports/s2/experiment-report-outline.md`，开发过程记录见 `docs/dev-log/2026-12-14-S2-cleaning-eda.md`。
 
 JDBC 回读验证：
 
@@ -154,15 +164,31 @@ JDBC 回读验证：
 RUN_MYSQL_INTEGRATION=1 .venv/bin/python -m pytest tests/integration/test_s2_mysql.py -q
 ```
 
-完整测试：
+## S3 建模与对比运行
+
+S3 读取 S2 清洗后 Parquet，使用同一份 `PipelineModel` 完成特征处理、LR/GBT 公平比较、验证集阈值选择、内部测试集单次评估、模型保存/重载验证和 MySQL `model_comparison` 写入。
+
+本地模式：
 
 ```bash
-.venv/bin/python -m pytest -q
-bash tests/test_cluster_script.sh
-git diff --check
+bash scripts/run_train.sh configs/local.yaml
 ```
 
-清洗规则、固定分桶和 EDA 口径见 `docs/data/credit-default-data.md`；实验报告提纲见 `reports/s2/experiment-report-outline.md`，开发过程记录见 `docs/dev-log/2026-12-14-S2-cleaning-eda.md`。
+YARN 模式：
+
+```bash
+bash scripts/run_train.sh configs/yarn.yaml
+```
+
+主要输出：
+
+```text
+models/best_pipeline_model/               # 完整 PipelineModel 与 metadata.json（不提交）
+reports/s3/model_summary.json             # 最近一次真实训练摘要
+MySQL credit_default.model_comparison     # 4 个验证候选 + 1 个最佳测试结果
+```
+
+训练、比较和模型产物口径见 `reports/s3/experiment-report-outline.md` 与 `docs/dev-log/2026-12-15-S3-modeling-comparison.md`。
 
 ## S4 模拟流与 Kafka 运行
 
@@ -174,17 +200,12 @@ S4 先验证 Spark Kafka connector 的 YARN 兼容性，再由独立 Python 生�
 bash scripts/init_kafka_topics.sh configs/local.yaml
 ```
 
-默认创建 `credit_applications`（原始申请）、`credit_predictions`（预测，S4 只创建不写入）和 `credit_applications_smoke`（YARN connector smoke）三个 topic，默认 1 partition / 1 replica。
+默认创建 `credit_applications`（原始申请）、`credit_predictions`（预测）和 `credit_applications_smoke`（YARN connector smoke）三个 topic，默认 1 partition / 1 replica。
 
 受控回放示例（每行逐条等待 broker ack；摘要写入被忽略的 `data/replay/`）：
 
 ```bash
-bash scripts/run_replay_producer.sh \
-  --config configs/local.yaml \
-  --limit 100 \
-  --rate 20 \
-  --seed 20261215 \
-  --summary-path data/replay/s4_run_summary.json
+bash scripts/run_replay_producer.sh   --config configs/local.yaml   --limit 100   --rate 20   --seed 20261215   --summary-path data/replay/s4_run_summary.json
 ```
 
 `configs/local.yaml` 的 `raw_test` 默认指向本地 `cs-test.csv`；使用 `configs/yarn.yaml` 时，其 `raw_test` 为 HDFS URI，需额外传入本地 `--input-path data/raw/give-me-some-credit/cs-test.csv`。`--limit` 是本次发送总数；`--loop` 会在文件末尾回绕且保持全局 sequence 递增；`--rate 0` 表示不限速。退出码约定为：校验失败 `2`、Kafka 发送/确认失败 `1`、用户中断 `130`、成功 `0`。
@@ -198,18 +219,13 @@ bash scripts/run_kafka_smoke.sh configs/yarn.yaml
 只查看 topic offset（不打印消息值）：
 
 ```bash
-/opt/kafka/bin/kafka-get-offsets.sh \
-  --bootstrap-server 127.0.0.1:9092 \
-  --topic credit_applications
+/opt/kafka/bin/kafka-get-offsets.sh   --bootstrap-server 127.0.0.1:9092   --topic credit_applications
 ```
 
 可选真实 Kafka 集成测试会在 raw topic 追加 5 条**合成 fixture** 消息（不复制真实 `cs-test.csv` 特征值），并核对 prediction topic 不增加：
 
 ```bash
-RUN_KAFKA_INTEGRATION=1 \
-PYSPARK_PYTHON=.venv/bin/python \
-PYSPARK_DRIVER_PYTHON=.venv/bin/python \
-.venv/bin/python -m pytest tests/integration/test_s4_kafka.py -q
+RUN_KAFKA_INTEGRATION=1 PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/integration/test_s4_kafka.py -q
 ```
 
 S4 消息和指标口径：
@@ -286,25 +302,15 @@ bash scripts/run_window.sh configs/local.yaml
 短窗口改参示例（必须同时使用新 checkpoint 与隔离的事件时间范围）：
 
 ```bash
-bash scripts/run_window.sh configs/local.yaml \
-  --checkpoint-path data/checkpoints/stream_windows_5s_10s \
-  --window-duration "5 seconds" \
-  --watermark-delay "10 seconds" \
-  --once
+bash scripts/run_window.sh configs/local.yaml   --checkpoint-path data/checkpoints/stream_windows_5s_10s   --window-duration "5 seconds"   --watermark-delay "10 seconds"   --once
 ```
 
 Watermark 与迟到记录规则：
 
 - Watermark 和窗口划分只使用 `event_time`，不使用 `ingest_time` 或 `prediction_time`；Spark 会话时区固定为 `Asia/Shanghai`。
-- `append` 模式只在 Watermark 推进并超过窗口结束时间后发射该窗口；需要后续更晚的 `event_time` 事件推进 Watermark。`--once` 若没有更晚事件，末尾窗口保持待完成属于预期行为。
-- 超过 Watermark 的迟到事件不会进入窗口结果，也不会写入 MySQL；运行日志中的 `window_progress` 会输出 `batch_id`、`numInputRows` 和各 state operator 的 `numRowsTotal`、`numRowsDroppedByWatermark`，不另设 DLQ。
-
-checkpoint 与幂等规则：
-
-- 同一配置复用同一 checkpoint 时只处理 checkpoint 之后的新 Kafka offset，并恢复未完成窗口状态；
-- 修改 `window_duration` 或 `watermark_delay` 必须显式使用新的 checkpoint，同时隔离事件时间范围；脚本不会自动删除、清空或重置 checkpoint，也不会修改或重建 Kafka topic；
-- 使用新 checkpoint 重放相同窗口时，MySQL 通过 `(window_start, window_end, model_version)` 主键与 `INSERT IGNORE` 保持幂等，不会新增重复窗口行；
-- MySQL 的 `stream_window_metrics_stage` 只允许单个 S6 窗口查询写入；不要对同一个 MySQL 数据库并发运行多个 S6 窗口流查询，以免批次级 staging 覆盖互相干扰。
+- `append` 模式只在 Watermark 推进并超过窗口结束时间后发射该窗口；需要后续更晚事件推进 Watermark。
+- Watermark 状态范围内的重复预测事件按 `(application_id, model_version, event_time)` 去重；超过 Watermark 的迟到事件由 Spark 丢弃并记录 `numRowsDroppedByWatermark`。
+- 修改窗口时长或 Watermark 延迟必须使用新的 checkpoint 和隔离事件时间范围，不能复用同一 checkpoint。
 
 实现与验证记录见 `docs/dev-log/2026-12-16-S6-watermark-windows.md` 和 `reports/s6/experiment-report-outline.md`。
 
@@ -342,7 +348,9 @@ bash scripts/run_e2e_demo.sh configs/local.yaml \
   --watermark-delay "20 seconds"
 ```
 
-脚本会只启动本轮自有的 Dashboard、S5 与 S6 子进程，使用独立 checkpoint 与 `latest` offset，生成隔离 `event_time` 的临时回放配置。回放前脚本会等待 Dashboard `/healthz` 就绪，并等待 S5/S6 流查询完成初始化（日志出现 `KafkaMicroBatchStream: Initial offsets:`，或已检测到既有 checkpoint 的 `offsets/0`），避免 `latest` 起点把过早回放的事件跳过；启动等待默认最多 180 秒，可通过 `--startup-timeout` 调整。随后脚本回放有限事件并轮询 `/api/dashboard`，直到预测总数或已完成窗口数出现增量；等待增量默认最多 180 秒，可通过 `--increment-timeout` 调整。脚本退出时只停止自己启动的进程，不启动或停止集群，不清理 topic、checkpoint 或 MySQL 数据。
+脚本只启动本轮自有的 Dashboard、S5 与 S6 子进程，使用独立 checkpoint 与 `latest` offset，并生成隔离 `event_time` 的临时回放配置。回放前脚本等待 Dashboard `/healthz` 就绪，并等待 S5/S6 流查询完成初始化（日志出现 `KafkaMicroBatchStream: Initial offsets:`，或已检测到既有 checkpoint 的 `offsets/0`），避免 `latest` 起点把过早回放的事件跳过；启动等待默认最多 180 秒，可通过 `--startup-timeout` 调整。脚本随后回放有限事件并轮询 `/api/dashboard`，直到预测总数或已完成窗口数出现增量；等待增量默认最多 180 秒，可通过 `--increment-timeout` 调整。脚本退出时只停止自己启动的进程，不启动或停止集群，不清理 topic、checkpoint 或 MySQL 数据。
+
+本地演示的通过条件是预测数或窗口数任一出现增量；如果只观察到预测增量，不能据此声称窗口结果已经出现。窗口结果与新旧窗口共存由 S7 真实集成测试覆盖。
 
 ### YARN 演示路径
 
@@ -358,7 +366,7 @@ YARN 单次运行只处理启动时已有数据；若没有更晚事件推进 Wa
 
 ### Dashboard 重启验证
 
-无需清空 MySQL 或 checkpoint，直接停止 Dashboard 进程后重新执行 `bash scripts/run_dashboard.sh configs/local.yaml`。Dashboard 每次请求都重新查询 MySQL，不依赖进程内缓存或 Spark checkpoint；重启后应继续显示同一模型版本、预测统计与窗口结果，从而验证数据已持久化。
+无需清空 MySQL 或 checkpoint，直接停止 Dashboard 进程后重新执行 `bash scripts/run_dashboard.sh configs/local.yaml`。Dashboard 每次请求都重新查询 MySQL，不依赖进程内缓存或 Spark checkpoint；重启后应继续显示同一模型版本、预测统计与窗口结果。
 
 ### 改参重跑与 checkpoint 边界
 
@@ -392,12 +400,56 @@ RUN_S7_INTEGRATION=1 .venv/bin/python -m pytest tests/integration/test_s7_e2e.py
 
 实现与验证记录见 `docs/dev-log/2026-12-16-S7-dashboard-e2e.md` 和 `reports/s7/experiment-report-outline.md`。
 
+## 测试与验证
+
+文档-only 修改不重复运行 pytest。涉及代码或配置的修改按以下方式验证：
+
+```bash
+# 完整 Python 测试
+.venv/bin/python -m pytest -q
+
+# 集群、Shell 和差异检查
+bash tests/test_cluster_script.sh
+bash tests/test_s4_scripts.sh
+bash tests/test_s5_scripts.sh
+bash tests/test_s6_scripts.sh
+bash tests/test_s7_scripts.sh
+git diff --check
+```
+
+可选真实集成测试仅在服务可用时运行：
+
+```bash
+# S2/S3 MySQL/JDBC
+RUN_MYSQL_INTEGRATION=1 .venv/bin/python -m pytest tests/integration/test_s2_mysql.py tests/integration/test_s3_model.py -q
+
+# S4 Kafka
+RUN_KAFKA_INTEGRATION=1 PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/integration/test_s4_kafka.py -q
+
+# S5 Kafka + MySQL
+RUN_S5_INTEGRATION=1 PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/integration/test_s5_streaming.py -q
+
+# S6 Kafka + MySQL 窗口
+RUN_S6_INTEGRATION=1 PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/integration/test_s6_windows.py -q
+```
+
+## 安全与运行边界
+
+- `.env`、原始 CSV、JDBC JAR、Kafka connector JAR、模型、checkpoint、summary 和运行日志均不提交 Git；
+- MySQL 密码只从 `.env` 或进程环境读取，不写入 YAML、脚本、日志、报告或 Git；
+- `event_time` 是模拟时间，不是原始业务时间；`ingest_time` 是发送前真实系统时间；
+- Dashboard 只读 MySQL，数据库故障返回通用 `503`，不泄漏 SQL、连接串、密码或堆栈；
+- prediction topic 为 at-least-once；MySQL 使用幂等写入；不宣称跨 Kafka、Spark、MySQL 的端到端 exactly-once；
+- 脚本不自动删除、清空或重置既有 Kafka topic、checkpoint、MySQL 数据或 HDFS 输出；
+- `reports/<stage>/` 只维护 `experiment-report-outline.md` 和程序生成的运行产物，不创建 evidence 目录或截图目录。
+
 ## 文档入口
 
 先阅读：
 
-1. `docs/PROJECT_STATE.md`
-2. `docs/dev-log/INDEX.md`
-3. `docs/superpowers/specs/2026-12-12-credit-default-spark-framework-design.md`
-4. `docs/superpowers/plans/2026-12-12-credit-default-master-roadmap.md`
-5. 当前阶段计划、对应阶段实验报告提纲与 `docs/learning/questions/README.md`
+1. `docs/README.md`：文档导航和目录职责；
+2. `docs/PROJECT_STATE.md`：当前状态；
+3. `docs/dev-log/INDEX.md` 与当前阶段开发日志；
+4. `docs/superpowers/plans/INDEX.md` 与当前阶段计划；
+5. `docs/BACKLOG.md`：尚未进入阶段的事项；
+6. 当前阶段实验报告提纲与 `docs/data/credit-default-data.md`。

@@ -1,6 +1,6 @@
 # S3 建模与对比实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 使用 Spark MLlib Pipeline 完成特征工程、类别不平衡对比、逻辑回归与 GBT 公平比较，保存可重载的最佳 `PipelineModel` 与完整元数据，并将评估结果写入和回读 MySQL。
 
@@ -10,7 +10,10 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-credit-default-spark-framework-design.md`
 
-**执行前置条件：** S2 当前保持“待验收”。只有用户明确验收 S2 后，才开始执行本计划；生成本计划不改变当前阶段、S2 状态或 S2 开发日志。
+**执行状态：** 已完成（2026-12-15 用户验收；实现提交 `320819a`）。S2 已于 2026-12-15 验收完成。
+**文档状态：** 已冻结（2026-12-19 统一归档；历史执行计划）。
+
+> **历史计划说明：** 本计划保留批准时的任务和验收方案。文中旧证据目录和已删除文档引用属于历史方案，不再执行；现行规则见 `AGENTS.md` 和阶段开发日志。
 
 ## Global Constraints
 
@@ -72,7 +75,7 @@
 - Produces: `AppConfig.model: ModelConfig`，默认值固定为 `model_version="s3-v1"`、`output_dir=PROJECT_ROOT/"models"/"best_pipeline_model"`、`utilization_cap=1.3836`、`debt_ratio_cap=6178.0`、`validation_min_recall=0.60`、`threshold_step=0.01`、`lr_reg_param=0.01`、`lr_max_iter=100`、`gbt_max_depth=5`、`gbt_max_iter=50`、`gbt_step_size=0.1`、`seed=42`。
 - 约束：`load_config()` 对缺少 `model` 节的旧测试 YAML 仍返回上述默认值；相对 `output_dir` 解析为基于 `PROJECT_ROOT` 的绝对 `Path`，不转换成 `file:` URI。
 
-- [ ] **Step 1: 写模型配置失败测试**
+- [x] **Step 1: 写模型配置失败测试**
 
 在 `tests/test_config.py` 增加测试，至少包含以下断言：
 
@@ -96,13 +99,13 @@ def test_local_and_yarn_configs_load_explicit_model_section():
 
 参数化断言以下非法配置在加载配置时抛出 `ValueError`：任一浮点参数非有限，或 `utilization_cap <= 0`、`debt_ratio_cap <= 0`、`validation_min_recall` 不在 `(0, 1)`、`threshold_step` 不在 `(0, 1]`、`lr_reg_param < 0`、`lr_max_iter <= 0`、`gbt_max_depth <= 0`、`gbt_max_iter <= 0`、`gbt_step_size` 不在 `(0, 1]`。
 
-- [ ] **Step 2: 运行测试确认 RED**
+- [x] **Step 2: 运行测试确认 RED**
 
 Run: `PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/test_config.py -q`
 
 Expected: FAIL，原因是 `ModelConfig` 尚不存在或 `AppConfig.model` 缺失。
 
-- [ ] **Step 3: 实现 `ModelConfig` 与 YAML 配置**
+- [x] **Step 3: 实现 `ModelConfig` 与 YAML 配置**
 
 在 `src/credit_default/config.py` 定义 `ModelConfig` 和私有 `_validate_model()`（先拒绝非有限值，再校验范围），并在 `load_config()` 中用 `raw.get("model") or {}` 读取可选配置节。`AppConfig` 新增 `model: ModelConfig`。`configs/local.yaml` 和 `configs/yarn.yaml` 增加固定 `model` 节：
 
@@ -122,13 +125,13 @@ model:
   seed: 42
 ```
 
-- [ ] **Step 4: 运行测试确认 GREEN**
+- [x] **Step 4: 运行测试确认 GREEN**
 
 Run: `PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/test_config.py -q`
 
 Expected: PASS。
 
-- [ ] **Step 5: 记录接口与提交边界**
+- [x] **Step 5: 记录接口与提交边界**
 
 在 S3 开发日志记录 `ModelConfig` 的 before/after、非法配置行为和验证输出。向用户报告拟提交文件、提交信息和测试结果并请求当次授权；得到授权后才提交，建议提交信息为 `feat: add s3 model training configuration`。
 
@@ -165,7 +168,7 @@ Expected: PASS。
 - Produces: `build_feature_sql(config: ModelConfig) -> str`。
 - Produces: `build_feature_stages(config: ModelConfig) -> list[Transformer | Estimator]`（`Transformer`、`Estimator` 从 `pyspark.ml` 导入），顺序固定为：清洗 `SQLTransformer`、特征 `SQLTransformer`、`Imputer`、`VectorAssembler`、`StandardScaler`。
 
-- [ ] **Step 1: 写特征工程失败测试**
+- [x] **Step 1: 写特征工程失败测试**
 
 在 `tests/test_features.py` 中至少写以下测试：
 
@@ -186,13 +189,13 @@ def test_vector_assembler_uses_only_feature_columns():
 
 再用一行带 `row_id`、标签、极端值、缺失依赖和缺失收入的测试数据，断言特征 SQL 产生：利用率截断为 `1.3836`、`DebtRatio` 截断为 `6178.0`、`MonthlyIncome` 的 `log1p`、三个逾期字段之和、`income_per_person`、`has_income`、`has_dependents`，并保留 `row_id` 和 `SeriousDlqin2yrs`。另写 `test_feature_pipeline_imputes_using_training_medians`：训练数据中每个特征至少有一个非空值且某特征有多个缺失，拟合后对验证集中一行原始特征输入均为 NULL 的记录调用 `transform()`，断言 `features` 与 `scaled_features` 长度均为 14 且无 NULL/非有限值。
 
-- [ ] **Step 2: 运行测试确认 RED**
+- [x] **Step 2: 运行测试确认 RED**
 
 Run: `PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/test_features.py -q`
 
 Expected: FAIL，原因是 `credit_default.features` 尚不存在。
 
-- [ ] **Step 3: 实现特征 SQL 和五个预处理阶段**
+- [x] **Step 3: 实现特征 SQL 和五个预处理阶段**
 
 `build_feature_sql(config)` 必须生成 `SELECT *, ... FROM __THIS__`，固定派生规则如下：
 
@@ -228,13 +231,13 @@ has_dependents = CASE WHEN `NumberOfDependents` > 0 THEN 1.0 ELSE 0.0 END
 
 第二个 `SQLTransformer` 的 `SELECT *` 只作用于第一阶段已经固定的列集合；`VectorAssembler.inputCols` 固定为 14 个 `IMPUTED_FEATURE_COLUMNS`，因此任何额外列都不会进入模型向量。
 
-- [ ] **Step 4: 运行测试确认 GREEN**
+- [x] **Step 4: 运行测试确认 GREEN**
 
 Run: `PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/test_features.py -q`
 
 Expected: PASS；确认派生规则、缺失值处理、特征顺序和防泄漏断言全部通过。
 
-- [ ] **Step 5: 记录接口与提交边界**
+- [x] **Step 5: 记录接口与提交边界**
 
 在 S3 日志记录特征列清单、`before/after` 接口、训练集拟合边界和 RED→GREEN 输出；请求当次提交授权，建议提交信息为 `feat: add shared model feature pipeline`。
 
@@ -249,7 +252,7 @@ Expected: PASS；确认派生规则、缺失值处理、特征顺序和防泄漏
 - Produces: `CLASS_WEIGHT_COLUMN = "class_weight"`。
 - Produces: `add_class_weights(train_df: DataFrame, *, label_col: str = LABEL_COLUMN) -> DataFrame`。返回新 DataFrame，增加 `class_weight`，其中每个类别权重为 `total_count / (2 * class_count)`；输入为空、只有一个类别、标签存在空值/非 0/1，或输入含 `dataset_split` 且存在非 `"train"`（含 NULL）时抛出 `ValueError`。
 
-- [ ] **Step 1: 写类别权重失败测试**
+- [x] **Step 1: 写类别权重失败测试**
 
 在 `tests/test_imbalance.py` 增加测试并固定以下行为：
 
@@ -264,13 +267,13 @@ def test_add_class_weights_uses_balanced_formula(spark):
 
 另写测试断言：`test_add_class_weights_rejects_non_train_split` 验证输入包含 `dataset_split != "train"`（含 NULL）时抛出 `ValueError`；只有单一标签或标签非 0/1 时抛出 `ValueError`；原 DataFrame 不新增列。
 
-- [ ] **Step 2: 运行测试确认 RED**
+- [x] **Step 2: 运行测试确认 RED**
 
 Run: `PYTHONPATH=src PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/test_imbalance.py -q`
 
 Expected: FAIL，原因是 `credit_default.imbalance` 尚不存在。
 
-- [ ] **Step 3: 实现权重计算与训练集保护**
+- [x] **Step 3: 实现权重计算与训练集保护**
 
 `add_class_weights()` 用一次 Spark 聚合取得 `total_count`、`positive_count` 和 `negative_count`，生成：
 
@@ -281,13 +284,13 @@ negative_weight = total_count / (2.0 * negative_count)
 
 如果输入存在 `dataset_split` 列且任何值不是 `"train"`（含 NULL），在计算权重前抛出 `ValueError`。权重列只由调用方传给分类器的 `weightCol`，不得写回验证集或测试集。
 
-- [ ] **Step 4: 运行测试确认 GREEN**
+- [x] **Step 4: 运行测试确认 GREEN**
 
 Run: `PYTHONPATH=src PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/test_imbalance.py -q`
 
 Expected: PASS。
 
-- [ ] **Step 5: 记录接口与提交边界**
+- [x] **Step 5: 记录接口与提交边界**
 
 在 S3 日志记录权重公式、仅训练集约束和测试输出；请求当次提交授权，建议提交信息为 `feat: add training-only class weights`。
 
@@ -308,7 +311,7 @@ Expected: PASS。
 - Produces: `collect_binary_scores(prediction_df: DataFrame, *, label_col: str = LABEL_COLUMN) -> tuple[list[int], list[float]]`。
 - Produces: `evaluate_binary_model(prediction_df: DataFrame, *, label_col: str = LABEL_COLUMN, threshold: float = 0.5) -> BinaryMetrics`。
 
-- [ ] **Step 1: 写指标与阈值失败测试**
+- [x] **Step 1: 写指标与阈值失败测试**
 
 在 `tests/test_evaluation.py` 固定以下主测试：
 
@@ -328,25 +331,25 @@ def test_fixed_metrics_example():
 
 另写测试覆盖：相同分数时 AUC 为 `0.5`；`score == threshold` 判为正类；`test_zero_denominator_metrics_are_zero` 覆盖阈值过高、无预测正例时 `precision/recall/f1` 返回 `0.0`，以及 `_safe_ratio(0, 0) == 0.0`；`test_single_class_rejected_for_auc_ks` 验证单类别输入在 AUC/KS 计算中抛出 `ValueError`；标签为空、长度不一致、非 0/1 标签或非有限分数抛出 `ValueError`；`select_threshold()` 只选择 `recall >= min_recall` 的阈值并在 F1、Precision 相同时选择较大阈值；`select_best_candidate()` 先按验证集 AUC，再按 F1、Precision、候选名排序，空映射抛出 `ValueError`。
 
-- [ ] **Step 2: 运行测试确认 RED**
+- [x] **Step 2: 运行测试确认 RED**
 
 Run: `PYTHONPATH=src .venv/bin/python -m pytest tests/test_evaluation.py -q`
 
 Expected: FAIL，原因是 `credit_default.evaluation` 尚不存在。
 
-- [ ] **Step 3: 实现纯 Python 指标与 Spark 概率提取**
+- [x] **Step 3: 实现纯 Python 指标与 Spark 概率提取**
 
 `compute_auc()` 使用按分数排序并取平均秩的 Mann-Whitney U 统计量（`O(n log n)`，并列分数按 0.5 处理，不对 22k 条验证样本做两两比较）；`compute_ks()` 按分数降序分组计算累计 TPR 与 FPR 的最大差值；分类阈值统一使用 `score >= threshold`。`_safe_ratio(numerator, denominator)` 在分母为 0 时返回 `0.0`；`compute_binary_metrics()` 用它计算分类指标，但 AUC/KS 需要两个类别，单类别输入抛出 `ValueError`。`collect_binary_scores()` 使用 `pyspark.ml.functions.vector_to_array(F.col("probability"))[1]` 提取正类概率，并校验标签只能是 0/1。
 
 `select_threshold()` 生成去重后的 `0.00` 到 `1.00`（含端点）步长网格，先计算一次 AUC/KS，再在网格上计算阈值相关指标，过滤 `recall >= min_recall`，按 `(-f1, -precision, -threshold)` 排序取第一个；没有候选时抛出 `ValueError`。`select_best_candidate()` 不接受测试集参数，按 `(-auc, -f1, -precision, name)` 返回最佳候选名。
 
-- [ ] **Step 4: 运行测试确认 GREEN**
+- [x] **Step 4: 运行测试确认 GREEN**
 
 Run: `PYTHONPATH=src .venv/bin/python -m pytest tests/test_evaluation.py -q`
 
 Expected: PASS。
 
-- [ ] **Step 5: 记录接口与提交边界**
+- [x] **Step 5: 记录接口与提交边界**
 
 在 S3 日志记录指标定义、阈值规则、排序规则和固定测试输出；请求当次提交授权，建议提交信息为 `feat: add model evaluation and threshold selection`。
 
@@ -364,7 +367,7 @@ Expected: PASS。
 - Produces: `build_classifier(candidate_name: str, config: ModelConfig) -> Estimator`。
 - Produces: `train_and_compare(train_df: DataFrame, validation_df: DataFrame, test_df: DataFrame, config: ModelConfig) -> ModelComparisonResult`。
 
-- [ ] **Step 1: 写候选模型失败测试**
+- [x] **Step 1: 写候选模型失败测试**
 
 在 `tests/test_model_builder.py` 中构造含 `row_id`、标签、原始字段、`dataset_split` 和缺失值的小数据集，`model` 参数使用 `lr_max_iter=5`、`gbt_max_iter=2`、`gbt_max_depth=2` 以保持测试快速。至少断言：
 
@@ -388,13 +391,13 @@ def test_candidates_share_identical_feature_stages(spark):
 
 再覆盖：加权候选分类器设置 `weightCol="class_weight"`、未加权候选不是；`test_weights_are_not_required_for_validation_prediction` 验证使用没有 `class_weight` 列的验证集调用完整候选 Pipeline 可以成功；`test_test_labels_do_not_affect_selection` 用同一 train/validation 和翻转标签后的 test 分别调用 `train_and_compare()`，断言 `best_name` 与所有验证集指标完全相同。
 
-- [ ] **Step 2: 运行测试确认 RED**
+- [x] **Step 2: 运行测试确认 RED**
 
 Run: `PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/test_model_builder.py -q`
 
 Expected: FAIL，原因是 `credit_default.model_builder` 尚不存在。
 
-- [ ] **Step 3: 实现共享预处理、候选分类器和验证集选择**
+- [x] **Step 3: 实现共享预处理、候选分类器和验证集选择**
 
 `train_and_compare()` 固定按以下顺序执行：
 
@@ -417,13 +420,13 @@ gbt_unweighted -> gbt_classifier / none
 gbt_weighted   -> gbt_classifier / class_weight
 ```
 
-- [ ] **Step 4: 运行测试确认 GREEN**
+- [x] **Step 4: 运行测试确认 GREEN**
 
 Run: `PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/test_model_builder.py -q`
 
 Expected: PASS；四个候选训练、共享特征阶段、训练权重和测试集隔离测试全部通过。
 
-- [ ] **Step 5: 记录接口与提交边界**
+- [x] **Step 5: 记录接口与提交边界**
 
 在 S3 日志记录候选配置、共享预处理原因、测试集单次评估边界、类别不平衡对比依据与适用边界（权重不改变数据分布；加权候选可能提高少数类召回但会影响概率校准，必须与验证集阈值一并解释），以及 RED→GREEN 输出；请求当次提交授权，建议提交信息为 `feat: add deterministic lr and gbt model comparison`。
 
@@ -443,7 +446,7 @@ Expected: PASS；四个候选训练、共享特征阶段、训练权重和测试
 - Produces: `MODEL_COMPARISON_COLUMNS` 与 `MODEL_COMPARISON_SCHEMA`，列顺序固定为 `model_version`、`model_name`、`evaluation_split`、`model_type`、`imbalance_strategy`、`decision_threshold`、`auc`、`ks`、`accuracy`、`precision`、`recall`、`f1`、`tp`、`fp`、`tn`、`fn`、`is_best`、`spark_version`、`trained_at`。
 - Produces: `comparison_records(result: ModelComparisonResult, *, config: AppConfig, spark_version: str, trained_at: str) -> list[dict[str, object]]`，固定返回 5 条记录：4 条验证集候选和 1 条最佳模型测试集记录；`is_best` 为整数 `0/1`。
 
-- [ ] **Step 1: 写模型产物与元数据失败测试**
+- [x] **Step 1: 写模型产物与元数据失败测试**
 
 在 `tests/test_model_artifacts.py` 中至少写以下测试：
 
@@ -480,25 +483,25 @@ def test_reloaded_pipeline_matches_original_predictions(spark, trained_result, t
 
 另写测试：`write_model_artifacts()` 重复写入同一目录成功；元数据缺少必需键、特征列表包含 `row_id` 或标签时抛出 `ValueError`；`comparison_records()` 返回 5 条记录且只有最佳模型的验证/测试两条记录 `is_best == 1`；最佳模型测试记录的指标和阈值与 `result.test_metrics` 一致。
 
-- [ ] **Step 2: 运行测试确认 RED**
+- [x] **Step 2: 运行测试确认 RED**
 
 Run: `PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/test_model_artifacts.py -q`
 
 Expected: FAIL，原因是 `credit_default.model_artifacts` 尚不存在。
 
-- [ ] **Step 3: 实现保存、元数据和重载核对**
+- [x] **Step 3: 实现保存、元数据和重载核对**
 
 `build_model_metadata()` 把 `utilization_cap` 和 `debt_ratio_cap` 写到顶层，并手工组装 `training_config`，只包含 `app_env`、`spark_master`、`split`（转为 dict）和 `ModelConfig` 全部字段（含两个截断上限；`Path` 转为字符串），禁止序列化整个 `AppConfig` 或 `MySQLConfig`。`candidate_validation` 以候选名为键保存验证指标字典；`positive_rate` 表示训练集正类比例。`MODEL_COMPARISON_SCHEMA` 与 DDL 对齐：字符串列用 `StringType`，指标列用 `DoubleType`，`tp/fp/tn/fn` 用 `LongType`，`is_best` 用 `IntegerType`。
 
 `write_model_artifacts()` 先校验必需键和特征泄漏，再创建 `output_dir`，删除旧的 `pipeline_model/` 后保存 Pipeline，最后写入 UTF-8、稳定缩进的 `metadata.json`。`verify_reloaded_pipeline()` 使用 `PipelineModel.load()` 重载模型，通过 `row_id` 连接原模型和重载模型在 `evaluation_df` 上的输出，比较正类概率、默认分类结果和按 `decision_threshold` 生成的分类结果；任何数量不一致、概率差超过 `probability_tolerance` 或分类不一致都抛出 `RuntimeError`。成功时返回 `compared_count`、`max_probability_diff`、`default_prediction_mismatches`、`threshold_prediction_mismatches`。
 
-- [ ] **Step 4: 运行测试确认 GREEN**
+- [x] **Step 4: 运行测试确认 GREEN**
 
 Run: `PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/test_model_artifacts.py -q`
 
 Expected: PASS。
 
-- [ ] **Step 5: 记录接口与提交边界**
+- [x] **Step 5: 记录接口与提交边界**
 
 在 S3 日志记录模型目录、元数据字段、重载核对阈值和测试输出；请求当次提交授权，建议提交信息为 `feat: save and verify model artifacts`。
 
@@ -518,7 +521,7 @@ Expected: PASS。
 - Produces: `run_training(spark: SparkSession, config: AppConfig, *, output_dir: Path | None = None, summary_path: Path = Path("reports/s3/model_summary.json")) -> dict[str, object]`。
 - MySQL 新增表固定为 `model_comparison`，列与 `MODEL_COMPARISON_COLUMNS` 一致，主键为 `(model_name, evaluation_split)`。
 
-- [ ] **Step 1: 写训练入口和数据库契约失败测试**
+- [x] **Step 1: 写训练入口和数据库契约失败测试**
 
 在 `tests/test_train_model.py` 中覆盖：
 
@@ -537,7 +540,7 @@ def test_load_cleaned_splits_rejects_duplicate_row_id(spark, tmp_path):
 
 再覆盖缺失必需列、空分区、非法 `dataset_split` 值。在 `tests/test_mysql_scripts.sh` 中把 `model_comparison` 加入必需 DDL 列表，并把 `init_mysql.sh` 必须校验的表数量更新为 6。
 
-- [ ] **Step 2: 运行测试确认 RED**
+- [x] **Step 2: 运行测试确认 RED**
 
 Run: `PYTHONPATH=src PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/test_train_model.py -q`
 
@@ -545,7 +548,7 @@ Run: `bash tests/test_mysql_scripts.sh`
 
 Expected: 两者均 FAIL，原因是训练入口、训练测试或 `model_comparison` DDL/校验尚不存在。
 
-- [ ] **Step 3: 增加 MySQL 表并实现训练作业**
+- [x] **Step 3: 增加 MySQL 表并实现训练作业**
 
 在 `sql/schema.sql` 增加：
 
@@ -589,7 +592,7 @@ CREATE TABLE IF NOT EXISTS model_comparison (
 
 `tests/integration/test_s3_model.py` 只在 `RUN_MYSQL_INTEGRATION=1` 时运行，使用真实 `configs/local.yaml`、临时模型输出目录和临时摘要路径（避免覆盖 `reports/s3/model_summary.json`）调用 `run_training()`，验证 `pipeline_model/`、`metadata.json`、5 行 MySQL 记录和重载结果。
 
-- [ ] **Step 4: 运行测试确认 GREEN**
+- [x] **Step 4: 运行测试确认 GREEN**
 
 Run: `PYTHONPATH=src PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest tests/test_train_model.py -q`
 
@@ -601,7 +604,7 @@ Run: `RUN_MYSQL_INTEGRATION=1 PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYT
 
 Expected: 全部 PASS，退出码 0，且 `model_comparison` 表已由正式初始化脚本创建。
 
-- [ ] **Step 5: 记录接口与提交边界**
+- [x] **Step 5: 记录接口与提交边界**
 
 在 S3 日志记录训练入口、MySQL 表结构、回读验证和实际测试输出；请求当次提交授权，建议提交信息为 `feat: add s3 training job and model metrics table`。
 
@@ -620,17 +623,17 @@ Expected: 全部 PASS，退出码 0，且 `model_comparison` 表已由正式初�
 - Produces: `scripts/run_train.sh [configs/local.yaml|configs/yarn.yaml]`，复用 `init_mysql.sh`、`bootstrap_jdbc.sh`、`package_src.sh`、`spark-submit` 流程。
 - Produces: 可复现的本地/YARN 训练日志、MySQL 回读证据、模型目录/元数据/重载验证证据和 S3 报告提纲。
 
-- [ ] **Step 1: 写运行脚本契约测试**
+- [x] **Step 1: 写运行脚本契约测试**
 
 创建 `tests/test_train_script.sh`，断言 `scripts/run_train.sh` 存在且可通过 `bash -n`；脚本包含 `init_mysql.sh`、`bootstrap_jdbc.sh`、`package_src.sh`、`spark-submit`、`jobs/train_model.py`；设置 `PYSPARK_PYTHON` 和 `PYSPARK_DRIVER_PYTHON`；不出现 `set -x`、明文 `MYSQL_PASSWORD` 输出或 `mysql -p` 形式。
 
-- [ ] **Step 2: 运行脚本测试确认 RED**
+- [x] **Step 2: 运行脚本测试确认 RED**
 
 Run: `bash tests/test_train_script.sh`
 
 Expected: FAIL，原因是 `scripts/run_train.sh` 尚不存在。
 
-- [ ] **Step 3: 实现 `scripts/run_train.sh`**
+- [x] **Step 3: 实现 `scripts/run_train.sh`**
 
 仿照 `scripts/run_batch_eda.sh`，脚本固定执行：
 
@@ -641,13 +644,13 @@ Expected: FAIL，原因是 `scripts/run_train.sh` 尚不存在。
 
 使用 `--name s3-model-training`，加载固定 JDBC JAR，设置 `CREDIT_DEFAULT_PROJECT_ROOT`、`PYTHONPATH`、`PYSPARK_PYTHON` 和 `PYSPARK_DRIVER_PYTHON`，最后 `chmod +x scripts/run_train.sh`。
 
-- [ ] **Step 4: 运行脚本测试确认 GREEN**
+- [x] **Step 4: 运行脚本测试确认 GREEN**
 
 Run: `bash tests/test_train_script.sh && bash -n scripts/*.sh`
 
 Expected: PASS，退出码 0。
 
-- [ ] **Step 5: 执行完整测试与集群状态检查**
+- [x] **Step 5: 执行完整测试与集群状态检查**
 
 Run: `PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest -q`
 
@@ -655,7 +658,7 @@ Run: `bash scripts/cluster.sh status`
 
 Expected: pytest 全部通过；HDFS、YARN、ZooKeeper、Kafka、MySQL 五项健康检查均为 OK。若服务未启动，先由用户按项目流程启动；不得编造健康状态。
 
-- [ ] **Step 6: 本地真实训练并采集证据**
+- [x] **Step 6: 本地真实训练并采集证据**
 
 Run: `bash scripts/run_train.sh configs/local.yaml`
 
@@ -663,19 +666,19 @@ Expected: 退出码 0；输入应为 S2 固定清洗数据 `train=104610`、`val
 
 将完整命令、退出码、候选验证指标、最佳模型、测试集指标、模型文件清单、MySQL 回读结果和重载验证结果保存到 `reports/s3/evidence/` 对应文本日志。不得在日志中打印 `.env` 或密码。
 
-- [ ] **Step 7: YARN 真实训练验证**
+- [x] **Step 7: YARN 真实训练验证**
 
 Run: `bash scripts/run_train.sh configs/yarn.yaml`
 
 Expected: 退出码 0；从 HDFS 读取清洗 Parquet；YARN Application 状态为 `FINISHED / SUCCEEDED`；MySQL 回读仍为 5 行；模型产物和重载验证成功。记录 Application ID、最终状态和关键计数；明确 Application ID、时间戳和运行时长属于可变化标识。
 
-- [ ] **Step 8: 生成 S3 证据索引与报告提纲**
+- [x] **Step 8: 生成 S3 证据索引与报告提纲**
 
-按 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md` 在 `reports/s3/evidence/README.md` 记录：日期、Git commit、配置、输入基准、各证据文件、可复现数字、不可逐字复现项、已执行项和已知限制。至少保存环境、集群、测试、本地训练、MySQL/JDBC、重载验证、YARN 训练、模型产物和 `git diff --check` 证据。最终截图只能在代码稳定并完成最终重跑后从真实日志/产物生成，不得伪造。
+按 `原实验报告写作规范（文件已删除）` 在 `reports/s3/evidence/README.md` 记录：日期、Git commit、配置、输入基准、各证据文件、可复现数字、不可逐字复现项、已执行项和已知限制。至少保存环境、集群、测试、本地训练、MySQL/JDBC、重载验证、YARN 训练、模型产物和 `git diff --check` 证据。最终截图只能在代码稳定并完成最终重跑后从真实日志/产物生成，不得伪造。
 
 在 `reports/s3/experiment-report-outline.md` 编写 S3 正式报告提纲，单列“类别不平衡策略依据与适用边界”，说明未加权/类别权重对比、阈值选择取舍、概率校准风险以及权重不进入验证/测试/推理的约束；正式实验报告留到 S3 用户验收后完成。
 
-- [ ] **Step 9: 更新阶段文档并停在工作区**
+- [x] **Step 9: 更新阶段文档并停在工作区**
 
 在唯一 S3 开发日志补齐接口 before/after、AI 协助内容、人工验证方式、失败与修复、证据路径和实际命令输出。将 `docs/dev-log/INDEX.md` 的 S3 行更新为“待验收”，并更新 `docs/PROJECT_STATE.md` 当前阶段和下一步；S3 不得自行标记“已完成”，等待用户验收。
 
@@ -687,14 +690,14 @@ Expected: 无输出，退出码 0。
 
 ## 验收标准
 
-- [ ] 特征 Pipeline 包含共享清洗、7 类派生特征/截断、训练集拟合的 `Imputer`、`VectorAssembler` 和 `StandardScaler`，且 `row_id` 与标签不在模型特征中。
-- [ ] LR 与 GBT 各有未加权和类别加权候选，四个候选共用完全相同的特征阶段，权重只在训练集计算和使用。
-- [ ] 类别不平衡策略的训练依据、对比结果和适用边界（含概率校准与阈值解释）已在 S3 日志和报告提纲中说明。
-- [ ] 阈值选择只使用验证集并满足 `validation_min_recall=0.60`；最佳模型只按验证集 AUC/F1/Precision 排序；内部测试集只在选择后评估一次。
-- [ ] 指标包含 AUC、KS、Accuracy、Precision、Recall、F1 和 TP/FP/TN/FN；固定样例和边界测试覆盖并列分数、阈值边界和零分母。
-- [ ] 保存完整 `PipelineModel` 和 `metadata.json`；元数据包含模型版本、模型类型、不平衡策略、特征列、标签列、阈值、Spark 版本、训练时间、分区计数、正类比例、训练配置、验证/测试指标和候选对比。
-- [ ] `PipelineModel` 重载后概率最大绝对误差 `<= 1e-6`，默认分类与阈值分类结果完全一致。
-- [ ] `model_comparison` 写入 5 行（4 个验证候选 + 1 个最佳测试结果），Spark JDBC 回读核对通过。
-- [ ] 本地 `local[2]` 和 Spark on YARN 均完成真实训练，完整 pytest、Shell 契约、集群健康检查和 `git diff --check` 通过。
-- [ ] S3 证据索引、模型摘要和报告提纲来自实际运行；没有密码、原始数据、JDBC JAR 或大模型产物进入 Git。
-- [ ] S2 已由用户明确验收后，S3 才进入开发；S3 状态最终停在“待验收”，未自行标记完成。
+- [x] 特征 Pipeline 包含共享清洗、7 类派生特征/截断、训练集拟合的 `Imputer`、`VectorAssembler` 和 `StandardScaler`，且 `row_id` 与标签不在模型特征中。
+- [x] LR 与 GBT 各有未加权和类别加权候选，四个候选共用完全相同的特征阶段，权重只在训练集计算和使用。
+- [x] 类别不平衡策略的训练依据、对比结果和适用边界（含概率校准与阈值解释）已在 S3 日志和报告提纲中说明。
+- [x] 阈值选择只使用验证集并满足 `validation_min_recall=0.60`；最佳模型只按验证集 AUC/F1/Precision 排序；内部测试集只在选择后评估一次。
+- [x] 指标包含 AUC、KS、Accuracy、Precision、Recall、F1 和 TP/FP/TN/FN；固定样例和边界测试覆盖并列分数、阈值边界和零分母。
+- [x] 保存完整 `PipelineModel` 和 `metadata.json`；元数据包含模型版本、模型类型、不平衡策略、特征列、标签列、阈值、Spark 版本、训练时间、分区计数、正类比例、训练配置、验证/测试指标和候选对比。
+- [x] `PipelineModel` 重载后概率最大绝对误差 `<= 1e-6`，默认分类与阈值分类结果完全一致。
+- [x] `model_comparison` 写入 5 行（4 个验证候选 + 1 个最佳测试结果），Spark JDBC 回读核对通过。
+- [x] 本地 `local[2]` 和 Spark on YARN 均完成真实训练，完整 pytest、Shell 契约、集群健康检查和 `git diff --check` 通过。
+- [x] S3 证据索引、模型摘要和报告提纲来自实际运行；没有密码、原始数据、JDBC JAR 或大模型产物进入 Git。
+- [x] S3 已于 2026-12-15 经用户验收完成；实现提交为 `320819a`；开发日志已冻结。

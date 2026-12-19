@@ -12,7 +12,8 @@
 
 **关联接口与输入：** S3 `models/best_pipeline_model/{pipeline_model,metadata.json}`、S4 `RAW_MESSAGE_SCHEMA`/`PREDICTION_MESSAGE_SCHEMA`、`docs/dev-log/2026-12-15-S4-kafka-replay.md`。
 
-**执行状态：** 用户于 2026-12-15 明确验收 S4 并指示“接下来开发 s5”；S5 已完成计划内实现与真实验证，阶段保持“待验收”，等待用户明确验收。未获当前对话中的提交授权，不执行 `git commit`。
+**执行状态：** 已完成（2026-12-16 用户验收；实现提交 `51585d3`）。
+**文档状态：** 已冻结（2026-12-19 统一归档；历史执行计划）。
 
 ## Global Constraints
 
@@ -162,11 +163,11 @@
 - 代码稳定后执行一次完整 pytest；执行一次 `RUN_S5_INTEGRATION=1` 真实集成；执行一次 YARN S5 单次运行并记录实际 YARN Application ID、最终状态、MySQL 与 prediction topic 增量。
 - 开发日志按事实记录命令、退出码、计数、失败/修复、接口前后变化和 AI 声明；只维护 `reports/s5/experiment-report-outline.md`，不得创建 evidence 目录、编号日志或截图。
 
-**Completion condition:** 真实 Kafka+MySQL、checkpoint 重启、重复回放、批流一致、YARN 单次运行和完整测试均有真实结果；阶段保持“待验收”，等待用户明确验收后才可标记完成并冻结日志。
+**Completion condition:** 真实 Kafka+MySQL、checkpoint 重启、重复回放、批流一致、YARN 单次运行和完整测试均有真实结果；S5 已于 2026-12-16 验收完成并冻结日志。
 
 ## Acceptance Criteria
 
-> 以下为开发完成后的自检结果；阶段验收仍由用户决定，S5 当前状态保持“待验收”。
+> 以下为开发完成后的自检结果；S5 已于 2026-12-16 经用户验收完成。
 
 - [x] S5 仅在用户验收 S4 后启动，且没有实现 S6 Watermark/窗口、S7 图表或范围外技术。
 - [x] 流任务只加载并调用 S3 完整 `PipelineModel`，没有重训、重复拟合或绕过清洗/特征阶段。
@@ -177,4 +178,6 @@
 - [x] 循环回放或批次重试不会增加 MySQL 重复行；MySQL 为幂等权威结果，Kafka 重复投递限制已明确记录。
 - [x] 同一 checkpoint 重启只处理新 offset；checkpoint 丢失或重复回放时 MySQL 仍不产生重复记录。
 - [x] 定向测试、完整 pytest、真实 Kafka+MySQL 集成和 YARN 单次运行均记录真实命令与结果；未泄露密码或大产物。
-- [x] 阶段日志、实验报告提纲、索引和项目状态按项目约定维护；用户验收前阶段状态保持“待验收”。
+- [x] 阶段日志、实验报告提纲、索引和项目状态按项目约定维护；S5 已于 2026-12-16 验收完成。
+
+> 验收记录：S5 已于 2026-12-16 经用户验收完成；实现提交为 `51585d3`。

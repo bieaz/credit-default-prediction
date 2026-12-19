@@ -2,6 +2,7 @@
 
 - 阶段：S0
 - 状态：已完成
+- 文档状态：已冻结（2026-12-19 统一归档；仅允许带日期的更正）
 - 阶段开始日期：2026-12-12
 - 最后更新：2026-12-13
 - 关联计划：`docs/superpowers/plans/2026-12-12-S0-foundation.md`
@@ -185,7 +186,7 @@ S0_PYTHON_VENV_YARN_ROWS=10
 同时建立关键工程决策记录：
 
 ```text
-docs/learning/report.md
+历史工程决策记录（已删除）
 ```
 
 首批记录包括 Python 3.11 环境、S0 资源边界、Kafka connector 时机、模拟事件时间、批流一致性，以及作业完成前不引入平台化技术栈。每条记录包含决策、背景、备选方案、选择理由、影响、验证证据和报告可用表述。
@@ -210,12 +211,12 @@ Kafka connector 的核心决策是：不在 S0 提前创建 topic，也不等业
 
 本次处理：
 
-- 将关键工程决策记录归入 `docs/learning/report.md`，承接已有 `D-001`—`D-006`；不再保留原独立目录结构；
+- 当阶段曾将关键工程决策归入独立决策记录，承接已有 `D-001`—`D-006`；该独立记录后来已删除；
 - 将 `D-004` 从原则性决策扩充为可实施方案，明确 `event_time`、`ingest_time`、虚拟时钟、迟到事件注入、Kafka 消息字段、Structured Streaming 解析、Watermark 与窗口聚合的关系；
 - 明确 `event_time` 是模拟时间，不是原始业务事实，也不作为模型特征；
 - 将文档中的报告路径统一为仓库内相对路径，避免后续交接依赖源项目目录；
 - 当前只完成设计记录，运行时实现和证据仍等待 S4/S6。
-- 同步修正 `docs/README.md` 和 `docs/learning/README.md` 中的目录说明，使 `report.md` 只通过 `docs/learning/` 入口维护。
+- 当阶段同步修正项目文档导航与学习目录说明；该独立学习目录后来已删除。
 
 ### 3.10 新旧项目隔离核验（2026-12-13）
 
@@ -260,7 +261,7 @@ Kafka connector 的核心决策是：不在 S0 提前创建 topic，也不等业
 | 使用 uv 和国内镜像安装依赖 | 快速固定 Python 版本并从国内源稳定安装 | `venv` + 逐项 pip 安装 | `scripts/bootstrap_python_env.sh` 可重复创建环境 |
 | 默认安装 `requirements.lock.txt` | 仅声明直接依赖不能锁定传递依赖和测试包 | 每次按未锁定文件重新解析 | 当前环境可复现；S3 完成后更新最终锁文件 |
 | 主线事项同时写入路线图和待做清单 | 聊天结论不可作为可靠交接信息 | 只在对话或单个清单中记录 | 路线图负责阶段边界，待做清单负责逐项跟踪 |
-| 关键工程决策单独记录理由 | 报告和答辩需要解释为什么这样选，而不只是记录做了什么 | 只写开发日志中的操作结果 | 决策记录包含备选方案、验证标准和报告表述 |
+| 关键工程决策单独记录理由 | 报告和决策说明需要解释为什么这样选，而不只是记录做了什么 | 只写开发日志中的操作结果 | 决策记录包含备选方案、验证标准和报告表述 |
 | Kafka connector 在 S4 首项验证 | 需要隔离依赖兼容问题与业务链路问题 | S0 提前验证或业务代码完成后再验证 | 不越过 S0 资源边界，同时避免多问题混合排错 |
 
 ## 5. 接口与路径变更
@@ -281,7 +282,7 @@ Kafka connector 的核心决策是：不在 S0 提前创建 topic，也不等业
 - 修改后：开发过程中遇到真实问题时，每次提出一个，并记录在阶段日志或笔记中
 - 影响模块：开发协作、学习记录、阶段验收
 - 兼容性处理：删除全部预生成问题文件
-- 验证方式：`docs/learning/questions/` 只保留说明文件
+- 验证方式：当时的问题记录目录只保留说明文件（该目录后来已删除）
 
 ### 5.3 清洗数据路径
 
@@ -326,8 +327,8 @@ Kafka connector 的核心决策是：不在 S0 提前创建 topic，也不等业
 
 - 接口名称：关键工程决策记录
 - 修改前：决策理由只散落在聊天和开发日志中
-- 修改后：统一维护仓库内 `docs/learning/report.md`
-- 影响模块：实验报告、答辩、阶段计划、后续开发交接
+- 修改后：曾统一维护仓库内独立关键工程决策记录；该文件后来已删除，现行决策保存在阶段日志和计划中
+- 影响模块：实验报告、阶段计划、后续开发交接
 - 兼容性处理：原指定路径中的 D-001—D-006 已复制为仓库内记录；后续以仓库内文件为准；使用稳定编号 D-XXX，不覆盖旧结论
 - 每条记录至少包含：决策、背景、备选方案、选择理由、影响、验证证据、报告可用表述
 - 验证方式：检查文件存在、编号唯一、Kafka connector 等关键决策均有完整理由
@@ -346,7 +347,7 @@ Kafka connector 的核心决策是：不在 S0 提前创建 topic，也不等业
 - 新增：`requirements-dev.txt`
 - 新增：`requirements.lock.txt`
 - 新增：`docs/BACKLOG.md`
-- 归入：`docs/learning/report.md`（仓库内关键工程决策记录，D-001—D-006，并扩充 D-004 的模拟事件时间实现设计）
+- 归入：当时的独立关键工程决策记录（已删除；D-001—D-006，并扩充 D-004 的模拟事件时间实现设计）
 - 新增：`tests/test_cluster_script.sh`
 - 新增：本地 `.env`（Git 忽略）
 - 新增：各业务目录下的 `.gitkeep`
@@ -355,9 +356,9 @@ Kafka connector 的核心决策是：不在 S0 提前创建 topic，也不等业
 - 新增：本文件
 - 删除：`data/processed/.gitkeep`
 - 删除：三个旧 S0 日志文件
-- 删除：`docs/learning/questions/` 下所有预生成问题文件
+- 删除：当时问题记录目录下所有预生成问题文件（该目录后来已删除）
 - 修改：`AGENTS.md`、`docs/PROJECT_STATE.md`、`docs/dev-log/README.md`、`docs/dev-log/TEMPLATE.md`、`docs/dev-log/INDEX.md`
-- 修改：`docs/README.md`、`docs/learning/README.md`、`docs/learning/notes/README.md`
+- 修改：当时修复的项目文档导航和学习目录说明（相关目录后来已删除）
 - 修改：总体设计、总路线图和 S0 计划
 
 ## 7. 数据与运行环境
@@ -471,7 +472,7 @@ MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=TCP -h "$MYSQL_HOST"   -P "$MYSQL_P
 | PySpark on YARN | `.venv` 解释器提交 YARN 烟测 | `S0_PYTHON_VENV_YARN_VERSION=3.5.1`、`ROWS=10` | 命令输出 |
 | 依赖锁定 | `requirements.lock.txt` + `REQUIREMENTS_FILE` | bootstrap 默认安装锁定文件 | 脚本输出 |
 | 主线防遗漏清单 | 检查总路线图和待做清单 | S1—S6 事项均能在路线图中找到，并在待做清单中逐项跟踪 | 文档检索 |
-| 关键决策记录 | 检查 `docs/learning/report.md` | 已记录 D-001—D-006，编号唯一；D-004 已包含模拟事件时间、字段契约和验证方案 | 报告文件 |
+| 关键决策记录 | 检查当时的独立决策记录 | 已记录 D-001—D-006，编号唯一；D-004 已包含模拟事件时间、字段契约和验证方案；该文件后来已删除 | 阶段日志 |
 | YARN 节点 | `yarn node -list` | 1 个节点 `RUNNING` | `bieaz-VMware-Virtual-Platform:33321` |
 | Spark on YARN | SparkPi | 成功，`Pi is roughly 3.1437357186785935` | YARN application 日志 |
 | PySpark on YARN | smoke test | 输出 `S0_PYSPARK_YARN_COUNT=10` | 临时脚本输出 |
@@ -481,7 +482,7 @@ MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=TCP -h "$MYSQL_HOST"   -P "$MYSQL_P
 | 文档代码块 | Python 配对检查 | 通过 | 文档检查输出 |
 | 文档路径一致性 | `grep` 检查 | 除历史变更说明外统一使用 `data/cleaned/applications/` | 文档检查输出 |
 | S0 日志唯一性 | `find docs/dev-log -maxdepth 1 -type f -name '*S0*'` | 仅 `2026-12-12-S0-foundation.md` | 命令输出 |
-| 预生成问题清理 | `find docs/learning/questions -maxdepth 1 -type f` | 仅保留规则说明 `README.md` | 命令输出 |
+| 预生成问题清理 | `find <历史问题记录目录> -maxdepth 1 -type f` | 仅保留规则说明 `README.md`；该目录后来已删除 | 命令输出 |
 | 旧 S0 日志引用 | `rg 'S0-docs-infrastructure|S0-data-source-verification|S0-environment-baseline'` | 无匹配 | 命令输出 |
 | Markdown 结构 | Python 代码块与本地链接检查 | 18 个 Markdown 文件无未闭合代码块、无失效本地链接 | 文档检查输出 |
 | Git 变更格式 | `git diff --check` | 通过 | 命令输出 |
@@ -533,12 +534,12 @@ MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=TCP -h "$MYSQL_HOST"   -P "$MYSQL_P
 3. 在读取真实 CSV 后再提出第一个与实际数据有关的问题，不提前生成问题清单；
 4. 当前不开始数据清洗、建模或实时流开发。
 
-## 13. AI 辅助内容及本人验证方式
+## 13. AI 辅助内容及人工验证方式
 
 - 工具：Codex
 - 使用环节：文档治理、数据源核验、项目骨架、Python 环境、依赖锁定、环境检查、集群启停、主线计划同步、关键决策记录
 - 辅助内容：生成复制与校验命令、目录结构、Python 3.11 引导脚本、依赖文件、环境检查脚本、`scripts/cluster.sh`、测试脚本、主线清单、决策记录模板、模拟事件时间设计和文档修改
-- 本人验证方式：复核 `sha256sum`、`hdfs dfs -ls`、`yarn node -list`、`kafka-topics.sh --list`、`.venv/bin/python --version`、核心包版本导入、PySpark local/YARN 烟测、`scripts/check_env.sh`、`tests/test_cluster_script.sh`、`scripts/cluster.sh start/status/stop/start`、MySQL 只读查询、Markdown 代码围栏/本地链接检查、决策编号检查和 `git diff --check`，以及总路线图与决策报告的逐项核对
+- 人工验证方式：复核 `sha256sum`、`hdfs dfs -ls`、`yarn node -list`、`kafka-topics.sh --list`、`.venv/bin/python --version`、核心包版本导入、PySpark local/YARN 烟测、`scripts/check_env.sh`、`tests/test_cluster_script.sh`、`scripts/cluster.sh start/status/stop/start`、MySQL 只读查询、Markdown 代码围栏/本地链接检查、决策编号检查和 `git diff --check`，以及总路线图与决策报告的逐项核对
 - 是否直接采用：目录、Python 环境和运维脚本已采用；原始数据来自用户指定源项目；未复制源项目业务代码
 
 ## 14. 学习复盘
@@ -556,3 +557,7 @@ MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=TCP -h "$MYSQL_HOST"   -P "$MYSQL_P
 - “核心包可导入”仍不等于完整 ML Pipeline 可用，真正的兼容性要在 S3 训练、保存和重新加载模型时验证。
 - 开发计划需要区分“阶段边界”和“验证顺序”：S0 可以验证基础服务，但 Kafka connector 属于 S4 的运行时接口，应在该阶段首项单独验证。
 - 工程决策不仅要记录“选了什么”，还要记录“为什么不选其他方案”和“怎样证明选择有效”，否则实验报告只能描述操作，不能解释设计。
+
+## 15. 明确标注的更正（2026-12-19）
+
+- 原独立学习记录目录已删除，本日志中的相关路径已替换为历史说明；不改变 S0 的阶段结论和验证事实。

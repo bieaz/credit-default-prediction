@@ -12,7 +12,7 @@
 
 **关联接口与输入：** `stream_predictions` 与 `stream_window_metrics` 固定列、`RISK_BANDS=("LOW","MEDIUM","HIGH")`、`KAFKA_TIMESTAMP_FORMAT`、`load_config()`、`MYSQL_*` 环境变量、S4/S5/S6 运行脚本和 checkpoint 规则。
 
-**执行状态：** Task 1—Task 4 已实现并完成定向测试、脚本契约、真实集成、本地演示与最终完整 pytest；S7 当前为“待验收”，等待用户明确验收，未执行 Git 提交，不启动 S8。
+**执行状态：** 待验收（Task 1—Task 4 已实现并完成定向测试、脚本契约、真实集成、本地演示与最终完整 pytest；当前本地提交 `04e5756` 已包含 S7 实现、测试与文档，等待用户明确验收）。
 
 ## 范围与非目标
 
@@ -135,7 +135,7 @@ S7 正式启动后只维护唯一开发日志和实验报告提纲；每个任�
 
 **Files:**
 - Create: `tests/integration/test_s7_e2e.py`
-- Create only after S7 officially starts: `docs/dev-log/YYYY-MM-DD-S7-dashboard-e2e.md`（按实际启动日命名）, `reports/s7/experiment-report-outline.md`（按 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md` 维护）
+- Create only after S7 officially starts: `docs/dev-log/YYYY-MM-DD-S7-dashboard-e2e.md`（按实际启动日命名）, `reports/s7/experiment-report-outline.md`（按 阶段报告提纲要求 维护）
 - Modify: `docs/dev-log/INDEX.md`, `docs/PROJECT_STATE.md`
 
 **关键行为与验证:**
@@ -145,7 +145,7 @@ S7 正式启动后只维护唯一开发日志和实验报告提纲；每个任�
 - 使用本地浏览器实际打开页面确认图表随轮询刷新且不依赖外网；不保存截图、不创建 `reports/s7/evidence/` 或编号日志。
 - 代码和配置稳定后执行一次真实集成测试、一次完整 pytest；若之后仅修改规划或日志，不重复 pytest。开发日志记录实际命令、退出码、行数、失败修复、接口前后变化和 AI 使用声明。
 
-**Completion condition:** 真实链路、Dashboard 重启、改参重跑、被影响的定向测试和最终完整 pytest 均有实际结果；S7 保持“待验收”，等待用户明确验收，不自动开始 S8。
+**Completion condition:** 真实链路、Dashboard 重启、改参重跑、被影响的定向测试和最终完整 pytest 均有实际结果；S7 保持“待验收”，等待用户明确验收，不自动开始后续阶段。
 
 ## Acceptance Criteria
 

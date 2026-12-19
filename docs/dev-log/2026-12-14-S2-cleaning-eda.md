@@ -1,9 +1,10 @@
 # 2026-12-14 S2 清洗与 EDA
 
 - 阶段：S2
-- 状态：待验收
+- 状态：已完成（2026-12-15 用户验收；2026-12-19 同步状态）
+- 文档状态：已冻结（2026-12-19 统一归档；仅允许带日期的更正）
 - 阶段开始日期：2026-12-14
-- 最后更新：2026-12-15
+- 最后更新：2026-12-19（状态同步与路径更正）
 - 关联计划：`docs/superpowers/plans/2026-12-14-S2-cleaning-eda.md`
 - 唯一日志规则：本阶段只维护本文件；不得创建同阶段重复日志
 
@@ -130,7 +131,7 @@
 
 ### 2026-12-14：Task 8 最终证据与报告交接完成
 
-- 按 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md` 建立 `reports/s2/evidence/README.md`，索引环境、输入哈希、固定计数、文本证据、截图来源、复现命令和已知限制；
+- 按当时的实验报告写作规范（文件已删除）建立 `reports/s2/evidence/README.md`，索引环境、输入哈希、固定计数、文本证据、截图来源、复现命令和已知限制；
 - 在最终候选代码上从零重跑集群健康、完整测试、本地批处理、MySQL CLI、Spark JDBC 回读、HDFS 上传和 YARN 批处理；最终 YARN Application ID 为 `application_1797216724950_0002`，状态 `FINISHED / SUCCEEDED`；
 - 最终测试：`.venv/bin/python -m pytest -q` → `64 passed, 1 skipped, 122 warnings in 81.13s`，退出码 0；跳过项为未设置 `RUN_MYSQL_INTEGRATION=1` 的普通测试运行；
 - JDBC 首次独立运行暴露 `Python in worker has different version (3, 13) than driver (3, 11)`；根因是测试自建 SparkSession 时回退到系统 Python。已在 `tests/integration/test_s2_mysql.py` 固定 `PYSPARK_PYTHON`、`PYSPARK_DRIVER_PYTHON`、`spark.pyspark.python` 和 `spark.pyspark.driver.python` 为 `sys.executable`，随后 JDBC 测试 `1 passed in 25.90s`；
@@ -318,3 +319,9 @@ mysql_readback_counts={"column_profile": 12, "default_rate_by_age": 9, "default_
 - AI 实际执行：RED/GREEN 测试、完整 pytest、壳脚本检查、真实本地批处理、MySQL 计数查询、Spark JDBC 回读、HDFS 上传、YARN 提交与状态查询、`git diff --check`；
 - 人工验证：用户需打开 `reports/s2/evidence/README.md`，核对固定计数、5 张 MySQL 表、JDBC 测试、YARN 成功状态、HDFS 文件数、10 张 PNG 和敏感信息边界；
 - 阶段验收：由用户在审阅上述证据后明确确认；AI 不自行将状态改为“已完成”，也不在未获当次授权时执行 Git 提交或合并。
+
+## 11. 明确标注的更正（2026-12-19）
+
+- S2 已于 2026-12-15 经用户明确验收完成，头部状态同步为“已完成”，实现提交为 `cee59f2`；
+- `reports/s2/evidence/` 已按用户要求删除，历史正文中的旧证据路径不再可访问；过程事实以本日志、`docs/BACKLOG.md` 的现行说明和当前阶段产物为准；
+- 原独立学习记录与报告规范目录已删除，相关旧说明不再作为活动入口。

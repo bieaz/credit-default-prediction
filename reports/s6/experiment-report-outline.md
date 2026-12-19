@@ -1,19 +1,21 @@
 # S6 Watermark 与窗口聚合实验报告提纲
 
-> 状态：待验收（开发期提纲；正式报告待用户验收并固定最终提交后撰写）
+> 阶段状态：已完成（2026-12-16 用户验收；实现提交 `0140412`）
+> 文档状态：已冻结（2026-12-19 统一归档；正式报告另写）
+> 正式报告：待撰写
 > 编写日期：2026-12-16
-> 说明：按 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md` 维护；开发中只记录可核实事实，不创建 `reports/s6/evidence/`、编号日志或截图目录。
+> 说明：开发中只记录可核实事实，正式报告待基于固定实现提交与开发日志撰写。不创建 `reports/s6/evidence/`、编号日志或截图目录。
 
 ## 1. 实验目标与范围
 
 - 目标：消费 S5 发布的 prediction topic 消息，以 `event_time` 声明 Watermark，在 Watermark 状态范围内去重并按窗口聚合，将已完成窗口结果幂等写入 MySQL `stream_window_metrics`。
 - 范围内：`WindowConfig`、预测消息严格解码、事件时间解析与固定时区、Watermark 去重、窗口聚合、`append` 输出、MySQL staging + `INSERT IGNORE`、独立窗口入口与脚本、checkpoint 恢复、迟到丢弃记录与改参重跑。
-- 范围外：修改 S5 推理链路、DLQ/监控、S7 Dashboard、FastAPI、MLflow、Airflow、Docker。
+- 范围外：修改 S5 推理链路、DLQ/监控、Dashboard/可视化、FastAPI、MLflow、Airflow、Docker。
 - 关键边界：窗口只使用 `event_time`；`ingest_time` 与 `prediction_time` 不参与 Watermark 或窗口划分；不宣称端到端 exactly-once。
 
 ## 2. 实验环境与基线
 
-- 工作区：`/home/bieaz/credit-default-prediction`；分支 `main`；S6 启动基线 `HEAD=51585d3`（`S5 在线推理实施计划`）；无 remote。
+- 工作区：`/home/bieaz/credit-default-prediction`；分支 `main`；S6 启动基线 `HEAD=51585d3`（`S5 在线推理实施计划`）；实现提交 `0140412`。
 - 运行环境：Python 3.11、PySpark 3.5.1、OpenJDK 11、Hadoop/YARN 3.4.3、Kafka 3.2.1、MySQL 8.x、MySQL Connector/J 8.4.0、pytest 8.3.5。
 - 输入契约：prediction topic 消息严格为 `PREDICTION_MESSAGE_SCHEMA` 的 9 字段，`schema_version="s4-v1"`。
 - 默认窗口参数：`window_duration="10 seconds"`、`watermark_delay="20 seconds"`；独立 checkpoint 为 `data/checkpoints/stream_windows`。
@@ -57,5 +59,5 @@
 ## 7. AI 使用声明与验收
 
 - AI 使用：阅读规范与现有实现、按已批准计划以 TDD 编写测试与代码、执行定向/完整/真实集成与 YARN 验证、修复失败并维护唯一开发日志与本提纲。
-- 人工验证：用户已验收 S5 并指示启动 S6；S6 实现与真实验证已完成，当前为“待验收”，等待用户复核。
-- 验收后：固定最终提交，按最终配置复验并据实撰写正式实验报告；当前未获授权，不执行 `git commit`。
+- 人工验收：用户已于 2026-12-16 明确验收 S6；实现提交已固定为 `0140412`。
+- 验收后：正式实验报告待按最终配置复验后据实撰写。

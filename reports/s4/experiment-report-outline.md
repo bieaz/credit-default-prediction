@@ -1,19 +1,21 @@
 # S4 模拟流与 Kafka 实验报告提纲
 
-> 状态：待验收  
-> 编写日期：2026-12-15  
-> 说明：本文件是开发阶段形成的正式实验报告提纲；正式报告应在用户验收 S4、固定最终提交并重新执行最终流程后完成。当前事实以 S4 唯一开发日志、真实命令输出和 Kafka 运行状态为依据；不保存编号证据日志或过程截图。
+> 阶段状态：已完成（2026-12-15 用户验收；实现提交 `4c93edf`）
+> 文档状态：已冻结（2026-12-19 统一归档；正式报告另写）
+> 正式报告：待撰写
+> 编写日期：2026-12-15
+> 说明：本文件是开发阶段形成的正式实验报告提纲；当前事实以 S4 唯一开发日志、真实命令输出和 Kafka 运行状态为依据。
 
 ## 1. 实验目标与范围
 
 - 目标：先验证 Spark Kafka connector 在 YARN 上的可用性，再把无标签 `cs-test.csv` 转换为带稳定消息契约和模拟事件时间的 JSON 事件，通过受控 Python 生产者写入 Kafka，并记录 topic、offset、吞吐量和发送确认延迟。
 - 范围内：Kafka connector YARN smoke 与 checkpoint 恢复；`s4-v1` 原始/预测消息契约；`cs-test.csv` 无标签读取；确定性事件时间生成；单条在途、逐条 ack 的回放 CLI；topic 幂等初始化；真实 Kafka 回放与合成 fixture 集成测试。
-- 范围外：S5 模型加载、Structured Streaming 业务推理、MySQL 预测写入和 prediction topic 发布；S6 Watermark 与窗口聚合；S7 Dashboard；FastAPI、MLflow、Airflow、Docker 等增强。
+- 范围外：S5 模型加载、Structured Streaming 业务推理、MySQL 预测写入和 prediction topic 发布；S6 Watermark 与窗口聚合；Dashboard；FastAPI、MLflow、Airflow、Docker 等增强。
 - 数据边界：只回放 `cs-test.csv` 的 10 个无标签特征；不读取训练集替代测试集；不把标签、`row_id`、`dataset_split`、`class_weight` 或 S3 派生特征写入 Kafka 消息。
 
 ## 2. 实验环境
 
-- 工作区：`/home/bieaz/credit-default-prediction`，分支 `main`；本阶段开发基线 `HEAD=320819a`，当前工作树尚未提交且无 Git remote。
+- 工作区：`/home/bieaz/credit-default-prediction`，分支 `main`；本阶段开发基线 `HEAD=320819a`，实现提交 `4c93edf`。
 - Python：项目 `.venv` 中 Python `3.11.18`，PySpark `3.5.1`，pytest `8.3.5`，`kafka-python==3.0.13`。
 - Spark/Java：Spark `3.5.1`、Scala `2.12.18`、OpenJDK `11.0.31`。
 - Hadoop/YARN：`3.4.3`；Kafka：`3.2.1`；MySQL：`8.x`。
@@ -22,7 +24,7 @@
 
 ## 3. Kafka connector YARN 验证（引用 D-003）
 
-- 决策依据：`docs/learning/report.md` 的 D-003 规定先在 S4 首项单独验证 connector，再开发业务回放，避免基础设施问题与业务逻辑问题混合。
+- 决策依据：S4 计划中的 D-003 口径规定先在 S4 首项单独验证 connector，再开发业务回放，避免基础设施问题与业务逻辑问题混合。
 - 最小 smoke job：`jobs/kafka_connector_smoke.py` 使用 Structured Streaming 读取 smoke topic，投影 `value/topic/partition/offset/kafka_timestamp/kafka_timestamp_type`，以 `trigger(availableNow=True)` 写入 Parquet 并打印 `application_id` 与 `smoke_rows`。
 - 提交入口：`scripts/run_kafka_smoke.sh configs/yarn.yaml` 只允许 `spark.master=yarn`，固定使用 `--master yarn --deploy-mode client` 与上述 connector 坐标。
 - 实际 YARN 结果：
@@ -34,7 +36,7 @@
 
 ## 4. 模拟事件时间设计（引用 D-004）
 
-- 决策依据：`docs/learning/report.md` 的 D-004 规定原始数据没有业务时间字段时，由回放程序显式生成虚拟事件时间，并与真实系统时间分离。
+- 决策依据：S4 计划中的 D-004 口径规定原始数据没有业务时间字段时，由回放程序显式生成虚拟事件时间，并与真实系统时间分离。
 - 固定公式：`event_time = start_time + sequence * event_interval_ms - injected_late_delay`；`sequence` 从 0 开始，跨文件循环连续递增。
 - 默认 replay 配置：`start_time=2026-12-13T10:00:00+08:00`、`event_interval_ms=1000`、`late_event_probability=0.05`、`late_event_delay_seconds=120`、`random_seed=20261213`、`rate_per_second=0.0`。
 - 每个 sequence 使用固定 seed 的独立随机判断决定是否注入迟到延迟；同一配置与 seed 下事件时间可复现。
@@ -127,18 +129,17 @@
 - `event_time` 为模拟时间，不能作为真实业务事实；`ingest_time` 也不进入模型特征。
 - 单条在途回放便于课堂演示、确认计数和复现实验，但不能代表生产级高吞吐流水线。
 - 原始测试集标签列为空，不能用于有监督评估；S4 的消息隔离必须保持到 S5。
-- 当前阶段停在“待验收”；未经用户在当前对话中的明确授权不得执行 `git commit`，也不得自行把 S4 标记为“已完成”。
+- S4 已于 2026-12-15 经用户明确验收完成；实现提交为 `4c93edf`，正式实验报告待撰写。
 
 ## 11. AI 使用声明（初稿）
 
 - AI 工具用于：阅读项目规范与计划、按 TDD 编写/修改代码和测试、执行本地与真实 YARN/Kafka 验证、定位失败并修复、维护开发日志与报告提纲。
-- AI 没有替代人工验收：所有阶段完成状态由用户确认；用户应审阅开发日志、命令输出、YARN Application 状态、topic/offset、摘要指标、消息契约与安全边界后再决定验收。
-- 人工验证建议：按本提纲第 9 节重新运行测试与脚本，核对 `docs/dev-log/2026-12-15-S4-kafka-replay.md` 中的实际数字，并确认未创建 `reports/s4/evidence/`、截图目录或提交敏感/大产物。
+- 人工验收：用户已于 2026-12-15 明确验收 S4；正式报告阶段如按最终配置复验，应核对开发日志中的实际数字，并继续遵守不创建 evidence 目录、不保留截图和敏感信息的边界。
 
 ## 12. 验收后正式报告计划
 
-1. 用户明确验收 S4 并确认最终提交；
-2. 固定最终 commit，按最终配置重跑可复现步骤，记录完整环境与验证结果；
+1. S4 已通过用户验收，实现提交已固定为 `4c93edf`；
+2. 按最终配置复跑可复现步骤，记录完整环境与验证结果；
 3. 以本提纲为结构，将“待补充”项替换为最终实际结果；
 4. 仅引用已实际验证的事实，明确区分可复现计数和 YARN/时间等可变标识；
 5. 完成正式报告后再进行最终归档，不向 Git 添加原始数据、`.env`、JAR、模型、checkpoint、summary 或日志。

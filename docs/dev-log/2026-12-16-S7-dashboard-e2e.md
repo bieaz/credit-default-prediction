@@ -6,6 +6,7 @@
 > 开发基线：`main` 分支 `HEAD=0140412`（`S6 Watermark 与窗口聚合实施计划`）
 > 计划：`docs/superpowers/plans/2026-12-16-S7-dashboard-e2e.md`
 > 实验报告提纲：`reports/s7/experiment-report-outline.md`
+> 状态核对：当前本地提交 `04e5756` 已包含 S7 实现、测试与文档；S7 仍待用户明确验收。
 
 ## 启动核对与范围
 
@@ -13,7 +14,7 @@
 - 启动时实际 Git 状态：分支 `main`，`HEAD=0140412`，`main` 与 `origin/main` 同步；未提交范围为 S6 验收文档更新前的 S7 计划、计划索引与项目状态文档，以及本会话新增的验收/启动文档；
 - 本阶段只实现 S7：只读 Dashboard 查询层、Flask JSON API、完全离线 ECharts 页面、Dashboard 与端到端演示脚本，以及真实 Kafka → S5 → prediction topic → S6 → MySQL → Flask 完整链路验证；
 - 保留 S5 推理、S6 Watermark/窗口语义、Kafka 契约、既有 topic 与 MySQL 表结构；Dashboard 不启动 Spark/JVM、不读取 staging 表、不写数据库；
-- 不实现 S8 交付材料或 FastAPI、MLflow、Airflow、Docker、监控平台、登录权限、Node 构建链；不采集或保存项目截图；
+- 不实现课程交付材料或 FastAPI、MLflow、Airflow、Docker、监控平台、登录权限、Node 构建链；不采集或保存项目截图；
 - 采用 TDD：每个任务先写失败测试并观察 RED，再做最小实现至 GREEN，并在验证当时把实际命令、退出码、计数与失败修复写入本日志；
 - 工作区决策：继续在当前 `main` 工作区实施，不触碰既有 `.worktrees/`；
 - Git 决策：当前未获得用户在本对话中的提交授权，不执行 `git commit`；不推送或合并。
@@ -39,7 +40,7 @@
 
 ### 2026-12-16：S7 启动核对与文档准备
 
-- 已阅读 `AGENTS.md`、`docs/PROJECT_STATE.md`、`docs/dev-log/INDEX.md`、S6 唯一开发日志、S7 实施计划、总体设计 S7 相关章节、总路线图 S7 章节与 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md`；
+- 已阅读 `AGENTS.md`、`docs/PROJECT_STATE.md`、`docs/dev-log/INDEX.md`、S6 唯一开发日志、S7 实施计划、总体设计 S7 相关章节、总路线图 S7 章节与 当时的实验报告写作规范（该规范文件后来已删除）；
 - 已核对当前工具环境：`.venv/bin/python` 为 Python `3.11.18`，`pip 26.3.1`，`uv` 位于 `/home/bieaz/.local/bin/uv`；启动时 Flask、PyMySQL 尚未安装；
 - 已记录用户对 S6 的明确验收并冻结 S6 开发日志；S7 计划与开发日志状态更新为“进行中”；
 - 本阶段唯一开发日志已建立，后续验证事实按任务追加，不创建 `reports/s7/evidence/`、编号日志或截图目录。
@@ -115,12 +116,12 @@ bash scripts/run_e2e_demo.sh /tmp/s7-demo-c203242eed28/local.yaml \
 
 - 命令：`.venv/bin/python -m pytest -q` → 退出码 `0`，结果 `540 passed, 6 skipped, 340 warnings in 234.71s (0:03:54)`；
 - 说明：该次完整 pytest 在 S7 代码与配置稳定后执行；其后仅修改计划、开发日志、实验报告提纲、索引与项目状态文档，按项目约定不再重复 pytest；
-- 结论：S7 Task 1—Task 4 的实现与验证完成，阶段状态更新为“待验收”；等待用户明确验收，不执行 `git commit`，不启动 S8。
+- 结论：S7 Task 1—Task 4 的实现与验证完成，阶段状态保持“待验收”；等待用户明确验收，不提前开始后续阶段。
 
-## AI 辅助内容及本人验证方式
+## AI 辅助内容及人工验证方式
 
 - 工具：Codex；
 - 使用环节：阅读规范与现有实现、维护 S6 验收与 S7 启动文档、按已批准 S7 计划以 TDD 编写和验证代码、定位并修复演示就绪竞态与 checkpoint URI 问题；
 - 辅助内容：测试、实现、定向与完整测试、真实集成与本地演示、问题定位和文档记录；
-- 本人验证方式：用户已明确验收 S6 并指示启动 S7；S7 的真实验证复核、阶段验收与 Git 提交授权仍由用户决定；
+- 人工验证方式：用户已明确验收 S6 并指示启动 S7；S7 的真实验证复核、阶段验收与 Git 提交授权仍由用户决定；
 - 是否直接采用：当前交付为“待验收”，待用户复核 S7 结果后决定。

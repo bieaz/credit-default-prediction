@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-credit-default-spark-framework-design.md`
 
+> 本路线图只记录阶段顺序、范围和验收口径；实时阶段状态以 `docs/PROJECT_STATE.md` 与 `docs/superpowers/plans/INDEX.md` 为准。
+
 ## Global Constraints
 
 - 每次会话只推进一个阶段；阶段可以跨多个会话。
@@ -48,21 +50,21 @@
 
 ### S2—S3 必须完成
 
-- [ ] MySQL JDBC 真实建表、写入和读取；
+- [x] MySQL JDBC 真实建表、写入和读取；
 - [ ] 专用数据库账号；课程本地环境可作为 S2 工程增强项，不阻塞主线；
-- [ ] 数据清洗与不少于 3 项 EDA；
-- [ ] 类别不平衡处理及实验说明；
-- [ ] AUC、KS、Recall、F1 等指标对比；
-- [ ] 模型保存、重新加载验证和模型元数据。
+- [x] 数据清洗与不少于 3 项 EDA；
+- [x] 类别不平衡处理及实验说明；
+- [x] AUC、KS、Recall、F1 等指标对比；
+- [x] 模型保存、重新加载验证和模型元数据。
 
 ### S4—S6 必须完成
 
-- [ ] Kafka connector 端到端验证；
-- [ ] 模拟事件时间构造；
-- [ ] 吞吐量和端到端延迟记录；
-- [ ] checkpoint 恢复与 MySQL 幂等写入；
-- [ ] Watermark 与窗口聚合；
-- [ ] 批量评分与流式评分一致性测试。
+- [x] Kafka connector 端到端验证；
+- [x] 模拟事件时间构造；
+- [x] 吞吐量和端到端延迟记录；
+- [x] checkpoint 恢复与 MySQL 幂等写入；
+- [x] Watermark 与窗口聚合；
+- [x] 批量评分与流式评分一致性测试。
 
 ### 作业完成后再做
 
@@ -76,15 +78,9 @@
 
 禁止在同一阶段同时引入 FastAPI、MLflow、Airflow、Docker、ClickHouse 等平台组件。它们会稀释课程主链路并增加交付风险。
 
-### 关键决策报告
+### 关键决策记录
 
-对 Kafka connector 时机、事件时间构造、幂等策略等会影响实验设计的决定，必须记录：
-
-```text
-docs/learning/report.md
-```
-
-每条决策至少包含：决策、背景、备选方案、选择理由、影响、验证证据、报告可用表述。
+对 Kafka connector 时机、事件时间构造、幂等策略等会影响实验设计的决定，记录在对应阶段开发日志、计划和报告提纲中；决策说明包含背景、选择理由、影响和验证结果。
 
 ---
 
@@ -92,13 +88,12 @@ docs/learning/report.md
 
 - [x] S0 项目基线与环境
 - [x] S1 数据与 Schema（实现、验证、用户验收并合并到 `main`）
-- [ ] S2 清洗与 EDA
-- [ ] S3 建模与对比
-- [ ] S4 模拟流与 Kafka
-- [ ] S5 在线推理
-- [ ] S6 Watermark 与窗口
-- [ ] S7 图表与端到端
-- [ ] S8 交付材料
+- [x] S2 清洗与 EDA
+- [x] S3 建模与对比
+- [x] S4 模拟流与 Kafka
+- [x] S5 在线推理
+- [x] S6 Watermark 与窗口
+- [ ] S7 图表与端到端（实现与验证完成，待验收）
 
 ---
 
@@ -255,43 +250,23 @@ docs/learning/report.md
 - 重启后状态恢复可验证；
 - 配置修改后可重跑。
 
-### S7 图表与端到端
+### S7 图表与端到端（待验收）
 
-**目标：** 提供实时图表，完成端到端联调和演示准备。
-
-**产物：**
-
-- Flask 或 Dash 图表；
-- 端到端运行脚本；
-- 重启和改参记录；
-- 视频演示流程。
-
-**验收：**
-
-- Kafka → Spark → MySQL → 图表链路连续可见；
-- 修改参数后可以重跑；
-- 关键运行记录和演示流程保存。
-
-### S8 交付材料
-
-**目标：** 完成报告、PPT、视频、代码附录和提交包。
+**目标：** 提供轻量只读 Flask Dashboard 与完全离线 ECharts 页面，展示当前模型预测和窗口统计，并验证真实端到端链路。
 
 **产物：**
 
-- 按模板排版的报告；
-- 10—12 页 PPT；
-- 演示视频；
-- 完整代码附录；
-- AI 使用声明；
-- `学号-姓名` 提交包。
+- `DashboardConfig`、只读 PyMySQL 查询层、Flask API 与本地 ECharts 页面；
+- `scripts/run_dashboard.sh`、`scripts/run_e2e_demo.sh`；
+- 真实 Kafka → S5 → prediction topic → S6 → MySQL → Dashboard 集成；
+- 重启、改参重跑和演示说明。
 
 **验收：**
 
-- 评分点逐项对应；
-- 参考文献不少于 3 篇；
-- 代码和运行命令可复现；
-- 视频包含本人姓名、录音和改参重跑；
-- 最终压缩包格式和命名符合要求。
+- Dashboard 只读 MySQL，按当前 `model_version` 过滤，不启动 Spark/JVM、不写数据库、不依赖 CDN；
+- 真实链路、Flask 重启一致、改参重跑新旧窗口共存通过；
+- 定向测试、Shell 契约、真实集成和最终完整 pytest 有实际结果；
+- 用户验收前阶段保持“待验收”，不提前开始后续阶段。
 
 ---
 
@@ -328,4 +303,4 @@ docs/learning/report.md
 5. 模型漂移监控；
 6. 在确有需要时再评估 Airflow、ClickHouse、Schema Registry 等组件。
 
-当前计划不同时引入这些内容。完整 pytest 业务测试套件随 CI 建设逐步补齐；课程主线只要求 S1 第一批测试和各阶段关键 smoke test/一致性验证。
+当前计划不同时引入这些内容。S0—S6 已建立可持续扩展的 pytest 测试套件；后续阶段仍按影响范围执行定向测试，并在最终代码或配置稳定后执行一次完整测试。

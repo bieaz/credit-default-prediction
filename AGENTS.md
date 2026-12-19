@@ -56,6 +56,14 @@ This repository is developed in stages. A session must advance only one stage.
 - Do not create `session-2`, `session-3`, or other duplicate logs for the same stage.
 - After the stage is accepted, freeze the stage log except for explicitly marked corrections.
 
+## Documentation governance
+
+- `docs/PROJECT_STATE.md` is the single source of truth for the current stage, status, verified baseline, open items, and next actions. Keep it concise; do not duplicate full per-stage verification histories.
+- Stage status must be one of `未开始`, `进行中`, `待验收`, `已完成`, `已阻塞`. When a stage status changes, synchronize `docs/PROJECT_STATE.md`, `docs/dev-log/INDEX.md`, `docs/superpowers/plans/INDEX.md`, the stage log header, the plan status, and the stage report outline header.
+- `docs/README.md` is the canonical documentation map. `dev-log/` stores stage facts, `superpowers/plans/` stores approved execution plans, `superpowers/specs/` stores the design baseline, and `reports/<stage>/experiment-report-outline.md` stores the working report outline.
+- `docs/BACKLOG.md` contains only items that have not entered implementation. Move or remove completed items instead of leaving completed work in the backlog.
+- Active documents must not reference deleted documents or legacy `reports/<stage>/evidence/` paths. Frozen logs and historical plans preserve their original facts; add an explicitly dated correction note when a status or path is superseded.
+
 ## Interface changes
 
 Record actual public or cross-module interface changes before and after implementation: interface name, before, after, affected modules, compatibility handling, and verification method. Keep this concise; do not inventory internal-only helpers.
@@ -69,10 +77,10 @@ Every stage development log must record what AI assisted with and how the human 
 - Follow the rule: “开发中记录事实，开发完成后写报告” (record verifiable facts during development; write the formal report after development is complete).
 - Record one concise factual entry per verified task or meaningful verification milestone in the current stage's single development log under `docs/dev-log/`. Include exact commands, exit status, input/output counts, failures and fixes, verification conclusions, and environment or Git details when relevant. Do not paste full command output or duplicate the same result in multiple places. Do not reconstruct results from memory at the end.
 - Do not create `reports/<stage>/evidence/`, numbered evidence/log files, or screenshot directories. The only required report document under `reports/<stage>/` is `experiment-report-outline.md`. Program-generated data summaries or figures may remain at their configured output paths, but they are runtime artifacts, not process evidence logs.
-- The legacy `reports/s2/evidence/` and `reports/s3/evidence/` directories were removed on 2026-12-15 and must not be recreated. The frozen S2 development log and historical plans remain unchanged.
+- The legacy `reports/s2/evidence/` and `reports/s3/evidence/` directories were removed on 2026-12-15 and must not be recreated. Frozen logs and historical plans preserve their original facts; append an explicitly dated correction rather than rewriting historical results.
 - Never fabricate results or command output. Clearly distinguish actual observed results from plan expectations and unexecuted placeholders.
 - Do not include passwords, tokens, `.env` contents, raw datasets, JDBC JARs, or other secrets/large generated artifacts in docs, reports, or Git. YARN application IDs, timestamps, and runtimes may differ across runs; reproducible counts and test results must be recorded separately.
-- Use `docs/reporting/EXPERIMENT_REPORT_GUIDE.md` as the report-writing checklist. Prepare and maintain the stage report outline during development; write the polished experiment report only after the stage is accepted. Do not collect or retain screenshots as project evidence.
+- Use `reports/<stage>/experiment-report-outline.md` as the working report checklist during development; write the polished experiment report only after the stage is accepted. Do not collect or retain screenshots as project evidence.
 
 ## Scope rule
 

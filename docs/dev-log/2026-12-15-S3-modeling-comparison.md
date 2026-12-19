@@ -2,6 +2,7 @@
 
 - 阶段：S3
 - 状态：已完成
+- 文档状态：已冻结（2026-12-19 统一归档；仅允许带日期的更正）
 - 阶段开始日期：2026-12-15
 - 最后更新：2026-12-15
 - 关联计划：`docs/superpowers/plans/2026-12-15-S3-modeling-comparison.md`
@@ -30,7 +31,7 @@
 ## 2. 启动核对
 
 - 用户于 2026-12-15 明确确认 S2 已验收；本阶段据此启动 S3，并在会话结束时同步 S2/S3 阶段文档；
-- 已阅读 `docs/PROJECT_STATE.md`、S2 开发日志、`docs/dev-log/INDEX.md`、S3 计划、总体设计相关章节与 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md`；
+- 已阅读 `docs/PROJECT_STATE.md`、S2 开发日志、`docs/dev-log/INDEX.md`、S3 计划、总体设计相关章节与当时的实验报告写作规范（该规范文件后来已删除）；
 - S2 日志未记录需要阻塞 S3 的真实未决问题；S3 只消费 S2 已持久化清洗 Parquet；
 - 基线集群检查：HDFS、YARN、ZooKeeper、Kafka、MySQL 五项 OK；
 - 基线测试：`PYSPARK_PYTHON=.venv/bin/python PYSPARK_DRIVER_PYTHON=.venv/bin/python .venv/bin/python -m pytest -q` → `64 passed, 1 skipped, 122 warnings in 97.52s`，退出码 0；
@@ -254,7 +255,7 @@
 ### 2026-12-15：恢复会话后的最终自审与复核
 
 - 用户恢复会话后要求继续 S3；核对工作区已有本地/YARN 真实训练、模型产物、MySQL 回读与证据，本轮不重复训练，避免覆盖现有模型和制造重复集群运行；
-- 作者最终自审（当前环境无 subagent tool，采用作者自审而非独立子代理审查）：复核 `config.py`、`features.py`、`imbalance.py`、`evaluation.py`、`model_builder.py`、`model_artifacts.py`、`jobs/train_model.py`、`scripts/run_train.sh`、`sql/schema.sql`、相关测试与证据，对照 S3 计划检查训练集拟合边界、验证集阈值/候选选择、测试集单次评估、模型重载、MySQL 5 行回读、GBT 本地/YARN 差异及安全/忽略边界；未发现 Critical/Important 问题；
+- 最终自审（当前环境无 subagent tool，采用自审而非独立子代理审查）：复核 `config.py`、`features.py`、`imbalance.py`、`evaluation.py`、`model_builder.py`、`model_artifacts.py`、`jobs/train_model.py`、`scripts/run_train.sh`、`sql/schema.sql`、相关测试与证据，对照 S3 计划检查训练集拟合边界、验证集阈值/候选选择、测试集单次评估、模型重载、MySQL 5 行回读、GBT 本地/YARN 差异及安全/忽略边界；未发现 Critical/Important 问题；
 - S3 状态继续保持“待验收”；未修改 S2 日志或用户提供的 S3 计划，未执行 `git commit`；
 - 本轮最终复核结果覆盖更新 `reports/s3/evidence/54-task8-final-pytest.log`（`174 passed, 2 skipped, 122 warnings in 149.28s`）、`reports/s3/evidence/55-task8-final-checks.log`（Shell/集群/MySQL 只读 5 行/摘要一致性/diff/忽略全部通过）和 `reports/s3/evidence/56-task8-secret-and-ignore-check.log`（189 个文件扫描，`secret_leak_detected=false`）。
 
@@ -270,7 +271,7 @@
 | 报告期复核 | 必须保留全部原始证据日志与截图索引 | 验收后按最终 commit 重跑，依据开发日志与真实重跑结果撰写正式报告；如课程要求现场截图，从真实运行人工采集，不伪造 |
 | 历史文件 | 无历史兼容说明 | S2/S3 既有 `reports/*/evidence/` 保留为旧约束历史，不删除，也不作为新阶段要求 |
 
-- 修改文件：`AGENTS.md`、`docs/reporting/EXPERIMENT_REPORT_GUIDE.md`、`docs/PROJECT_STATE.md`、`docs/dev-log/INDEX.md`、`reports/s3/experiment-report-outline.md`；
+- 修改文件：`AGENTS.md`、当时的实验报告写作规范（文件后来已删除）、`docs/PROJECT_STATE.md`、`docs/dev-log/INDEX.md`、`reports/s3/experiment-report-outline.md`；
 - 兼容性说明：不删除现有 S2/S3 历史 evidence、模型、MySQL 或 HDFS 产物；不改变运行代码、模型、训练结果或 S3 “待验收”状态；S2 已验收日志保持冻结；历史 S3 计划保留原文，如与本约束冲突，以 `AGENTS.md` 和本约束变更为准；
 - 验证：`git diff --check` 退出码 0；对 `AGENTS.md`、实验报告写作指南、`docs/PROJECT_STATE.md` 与 S3 提纲检查，未再出现要求新阶段保存 `evidence/`、编号日志或截图的旧条款；Markdown 代码围栏检查通过；S2 冻结开发日志未修改；既有 S2/S3 历史 evidence 文件保留（当前 117 个文件）；本次仅修改文档与报告提纲，未修改运行代码或重跑训练。
 
@@ -279,7 +280,7 @@
 - 用户要求删除旧约束下生成的 `reports/s2/evidence/` 与 `reports/s3/evidence/`，并明确后续不再保留截图；
 - 删除前计数：`find ... -type f | wc -l` → S2 57 个、S3 60 个，合计 117 个；`du -sb` → S2 10548123 bytes、S3 25442943 bytes，合计 35991066 bytes（约 36 MB）；`git ls-files` → S2 57 个受跟踪文件、S3 0 个受跟踪文件；
 - 删除结果：两个目录已不存在（`test ! -e ...` 通过）；保留 `reports/s2/experiment-report-outline.md`、`reports/s3/experiment-report-outline.md`、`reports/s2/eda_summary.json`、`reports/s3/model_summary.json`、`reports/figures/s2/*.png`，未删除模型、MySQL 或 HDFS 数据；
-- 文档同步：`AGENTS.md`、`docs/reporting/EXPERIMENT_REPORT_GUIDE.md`、`docs/learning/report.md`（D-007 修订记录）、`docs/PROJECT_STATE.md`、`docs/dev-log/INDEX.md`、`README.md`、`reports/s2/experiment-report-outline.md`、`reports/s3/experiment-report-outline.md`、`docs/superpowers/plans/2026-12-12-credit-default-master-roadmap.md`；清理已删除目录的活跃入口，并把截图要求改为“不采集或保留截图”；
+- 文档同步：`AGENTS.md`、当时的实验报告写作规范与工程决策记录（两者后来均已删除；含 D-007 修订记录）、`docs/PROJECT_STATE.md`、`docs/dev-log/INDEX.md`、`README.md`、`reports/s2/experiment-report-outline.md`、`reports/s3/experiment-report-outline.md`、`docs/superpowers/plans/2026-12-12-credit-default-master-roadmap.md`；清理已删除目录的活跃入口，并把截图要求改为“不采集或保留截图”；
 - 兼容边界：本条取代上一节“既有 S2/S3 evidence 保留为历史”的说明；S2 冻结开发日志 `docs/dev-log/2026-12-14-S2-cleaning-eda.md` 与历史计划 `docs/superpowers/plans/2026-12-14-S2-cleaning-eda.md`、`docs/superpowers/plans/2026-12-15-S3-modeling-comparison.md` 未修改；其中旧路径仅作为历史过程记录保留；
 - 验证：`git diff --check` 退出码 0；`git diff --quiet -- docs/dev-log/2026-12-14-S2-cleaning-eda.md` 退出码 0；活跃文档检索后，未再发现把旧目录作为当前入口或要求保留截图的条款，剩余命中均为禁止/已删除说明或 D-007 原文加修订记录；`find reports -maxdepth 4 -type f` 仅列出 S1/S2/S3 运行产物与两阶段报告提纲；S3 状态仍为“待验收”，未执行 `git commit`。
 

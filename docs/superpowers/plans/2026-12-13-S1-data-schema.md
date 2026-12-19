@@ -11,6 +11,7 @@
 **Spec:** `docs/superpowers/specs/2026-12-12-credit-default-spark-framework-design.md`
 
 **执行状态：** 任务 1—7 已完成实现和验证；用户于 2026-12-13 明确验收，阶段状态为 `已完成`；2026-12-14 已通过 fast-forward 合并到 `main`。
+**文档状态：** 已冻结（2026-12-19 统一归档；历史执行计划）。
 
 ## Global Constraints
 
@@ -436,4 +437,4 @@ git commit -m "docs: complete s1 data and schema evidence"
 - 70/15/15 划分稳定、互斥、全覆盖，且不使用测试集标签。
 - 第一批 pytest 覆盖 Schema、配置、读取器、质量画像、划分和报告契约。
 - 真实数据画像 JSON、数据字典和阶段日志均有实际命令证据。
-- S1 未实现任何 S2—S8 功能。
+- S1 未实现任何 S2 及后续阶段功能。

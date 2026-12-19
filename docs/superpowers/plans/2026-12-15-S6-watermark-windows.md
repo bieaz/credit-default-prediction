@@ -12,7 +12,8 @@
 
 **关联接口与输入：** S5 `credit_predictions` topic、`PREDICTION_MESSAGE_SCHEMA` / `PREDICTION_MESSAGE_SCHEMA_VERSION="s4-v1"`、`KAFKA_TIMESTAMP_FORMAT`、`RISK_BANDS`、`mysql_io` staging 模式；S4 `event_time` 模拟事件时间语义；S5 `docs/dev-log/2026-12-15-S5-online-inference.md` 中的 at-least-once 边界。
 
-**执行前置条件（已完成）：** S5 已于 2026-12-16 经用户明确验收；S6 已按本计划完成实现与真实验证，当前状态为“待验收”，等待用户明确验收。
+**执行状态：** 已完成（2026-12-16 用户验收；实现提交 `0140412`）。S5 已于 2026-12-16 验收完成。
+**文档状态：** 已冻结（2026-12-19 统一归档；历史执行计划）。
 
 ## 范围与非目标
 
@@ -184,7 +185,7 @@ window:
 - 验证幂等：使用新 checkpoint 重放同一批预测事件，MySQL 不新增重复窗口行；验证改参：使用新 checkpoint、不同 `window_duration`/`watermark_delay`（如短窗口）和隔离事件时间范围重跑，新窗口边界/结果可观察，旧 checkpoint 不被修改。
 - 代码和配置稳定后执行一次完整 pytest；执行一次真实 Kafka+MySQL 集成；执行一次 YARN 窗口单次运行并记录实际 Application ID、最终状态及 MySQL 增量。开发日志按事实记录命令、退出码、计数、失败/修复、接口变更和 AI 使用声明；只维护报告提纲，不创建 evidence 或截图目录。
 
-**Completion condition:** 真实 Kafka+MySQL、Watermark 输出时机、迟到丢弃、checkpoint 恢复、改参重跑和 YARN 单次运行均有实际结果；S6 实现完成后阶段状态仍为“待验收”，等待用户明确验收后才可标记完成。
+**Completion condition:** 真实 Kafka+MySQL、Watermark 输出时机、迟到丢弃、checkpoint 恢复、改参重跑和 YARN 单次运行均有实际结果；S6 已于 2026-12-16 验收完成并冻结日志。
 
 ## Acceptance Criteria
 
@@ -198,3 +199,5 @@ window:
 - [x] 修改窗口时长或 Watermark 参数后，使用新 checkpoint 的隔离重跑可观察到新的窗口结果。
 - [x] `configs/local.yaml` 与 `configs/yarn.yaml` 使用一致的独立 `window` 配置，MySQL 脚本校验全部 10 张表。
 - [x] 定向测试、完整 pytest、真实 Kafka+MySQL 集成和 YARN 单次运行均记录真实命令及结果；未泄露密码、checkpoint 或大产物。
+
+> 验收记录：S6 已于 2026-12-16 经用户验收完成；实现提交为 `0140412`。

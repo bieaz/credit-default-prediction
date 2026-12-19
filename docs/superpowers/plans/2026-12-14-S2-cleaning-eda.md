@@ -10,14 +10,17 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-credit-default-spark-framework-design.md`
 
-**执行状态：** Task 1–8 已完成，当前状态为“待验收”；最终证据索引以 `reports/s2/evidence/README.md` 为准。
+**执行状态：** 已完成（2026-12-15 用户验收；实现提交 `cee59f2`）。现行过程记录见 `docs/dev-log/2026-12-14-S2-cleaning-eda.md`。
+**文档状态：** 已冻结（2026-12-19 统一归档；历史执行计划）。
+
+> **历史计划说明：** 本计划保留批准时的任务和验收方案。文中 `reports/s2/evidence/`、截图和已删除文档引用属于历史方案，不再执行；现行规则见 `AGENTS.md` 和阶段开发日志。
 
 ## Global Constraints
 
-- 本计划只推进 S2；不实现特征工程、模型训练、Kafka、Structured Streaming、Watermark、Dashboard 或其他 S3—S8 功能。
+- 本计划只推进 S2；不实现特征工程、模型训练、Kafka、Structured Streaming、Watermark、Dashboard 或其他 S3 及后续阶段功能。
 - S2 开始时创建唯一日志 `docs/dev-log/2026-12-14-S2-cleaning-eda.md`，后续会话只修订该日志；不得创建 `session-2` 等重复日志。
 - 每个阶段开发日志必须记录接口变更、AI 协助内容、人工验证方式和实际命令输出。
-- 遵循“开发中留证据，开发完成后写报告”：每个任务验证后立即把命令、输出、数量、失败/修复和截图索引写入 `reports/s2/evidence/` 或 S2 日志；代码稳定后再从零重跑并采集最终报告截图。详见 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md`。
+- 遵循“开发中留证据，开发完成后写报告”：每个任务验证后立即把命令、输出、数量、失败/修复和截图索引写入 `reports/s2/evidence/` 或 S2 日志；代码稳定后再从零重跑并采集最终报告截图。详见 `原实验报告写作规范（文件已删除）`。
 - `cs-test.csv` 的标签全部为空，只能作为后续无标签回放数据，不得用于监督 EDA、训练或调参。
 - 清洗默认使用显式 Schema 已保证的类型；不得依赖 Spark 类型推断。
 - 完全重复记录按“排除 `row_id` 后的全部原始业务字段”识别，确定性保留最小 `row_id`。
@@ -57,7 +60,7 @@
 - `tests/test_cleaning.py`、`tests/test_eda.py`、`tests/test_eda_reporting.py`、`tests/test_mysql_io.py`、`tests/test_batch_eda.py`：S2 单元测试。
 - `tests/integration/test_real_s2_cleaning.py`、`tests/integration/test_s2_mysql.py`：真实数据与真实 JDBC 验收。
 - `docs/dev-log/2026-12-14-S2-cleaning-eda.md`：S2 唯一开发日志。
-- `docs/reporting/EXPERIMENT_REPORT_GUIDE.md`：证据采集、截图和实验报告写作指南；Task 8 必须读取并按其执行。
+- `原实验报告写作规范（文件已删除）`：证据采集、截图和实验报告写作指南；Task 8 必须读取并按其执行。
 - `reports/s2/eda_summary.json`：可提交的 EDA 汇总证据。
 - `reports/figures/s2/*.png`：本地可再生成的图表产物；是否纳入 Git 由用户验收时决定，当前 `.gitignore` 默认不提交。
 - `reports/s2/evidence/`：S2 原始命令日志、证据索引和最终报告截图；由 Task 8 建立并核对。
@@ -855,7 +858,7 @@ git commit -m "feat: implement s2 cleaning and eda validation"
 - Create: `reports/s2/evidence/08-diff-check.txt`
 - Create: `reports/s2/evidence/screenshots/`（最终截图，由人工按清单采集）
 - Create: `reports/s2/experiment-report-outline.md`
-- Read: `docs/reporting/EXPERIMENT_REPORT_GUIDE.md`
+- Read: `原实验报告写作规范（文件已删除）`
 - Modify: `docs/dev-log/2026-12-14-S2-cleaning-eda.md`
 - Modify: `docs/PROJECT_STATE.md`
 - Modify: `docs/dev-log/INDEX.md`
@@ -867,7 +870,7 @@ git commit -m "feat: implement s2 cleaning and eda validation"
 
 - [x] **Step 1: 建立证据目录和索引**
 
-先阅读 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md`，然后创建 `reports/s2/evidence/README.md`。索引至少记录：S2 最终 commit、运行日期、环境版本、配置文件、输入数据行数和哈希、基准计数、证据文件清单、截图清单、可复现项和不可逐字复现项。
+先阅读 `原实验报告写作规范（文件已删除）`，然后创建 `reports/s2/evidence/README.md`。索引至少记录：S2 最终 commit、运行日期、环境版本、配置文件、输入数据行数和哈希、基准计数、证据文件清单、截图清单、可复现项和不可逐字复现项。
 
 证据目录固定为：
 
@@ -988,7 +991,7 @@ Expected：除允许为空的 `08-diff-check.txt` 外，所有文本证据非空
 
 - [x] **Step 5: 写报告提纲并更新阶段状态**
 
-依据 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md` 和实际证据创建 `reports/s2/experiment-report-outline.md`。提纲至少包含：
+依据 `原实验报告写作规范（文件已删除）` 和实际证据创建 `reports/s2/experiment-report-outline.md`。提纲至少包含：
 
 - S2 的研究问题和范围；
 - 数据、清洗规则和 EDA 方法；

@@ -1,9 +1,10 @@
 # 基于 Spark 的信用卡违约风险预测与实时推理系统：总体框架设计
 
-- 文档状态：已确认（已补充分阶段开发与文档治理规则）
+- 文档状态：设计基线（已按 S0—S6 实施结果校对）
 - 选题方向：E. 信用卡违约预测
-- 当前阶段：S0 项目基线与环境
-- 日期：2026-12-12
+- 当前主线状态：S0—S6 已完成验收；S7 实现与验证完成，待验收；实时状态见 `docs/PROJECT_STATE.md`
+- 初版日期：2026-12-12
+- 最近校对：2026-12-19
 - 已确认方案：模块化批流一体方案（方案 B）
 - 后续用途：先完成课程作业，再在现有框架上扩展简历项目能力
 
@@ -48,7 +49,7 @@
 
 ### 1.3 非目标
 
-当前阶段不实现以下内容：
+本项目当前不实现以下内容：
 
 - 不引入微服务拆分；
 - 不引入 Airflow、MLflow、Kubernetes；
@@ -192,7 +193,7 @@ Spark 和 Kafka 的精确版本需在实际开发前通过环境检查确认，�
           MySQL 实时结果表
                    │
                    ▼
-       Flask / Dash / ECharts 实时图表
+       Flask API + 本地 ECharts Dashboard
 ```
 
 ### 4.1 逻辑分层
@@ -248,7 +249,7 @@ Spark 和 Kafka 的精确版本需在实际开发前通过环境检查确认，�
 4. 可以独立设置 checkpoint 和消费组；
 5. 便于演示完整的数据流转过程。
 
-当前阶段两个 topic 和两个流查询可以由同一个 `streaming_app.py` 启动，避免管理过多进程；代码内部保持职责分离。
+当前实现使用两个独立入口：`jobs/streaming_app.py` 负责在线推理，`jobs/window_app.py` 负责窗口聚合；两者分别维护 checkpoint 与启动参数，代码内部保持职责分离。
 
 ---
 
@@ -257,63 +258,30 @@ Spark 和 Kafka 的精确版本需在实际开发前通过环境检查确认，�
 ```text
 credit-default-prediction/
 ├── README.md
-├── configs/
-│   ├── README.md
-│   ├── local.yaml
-│   └── yarn.yaml
-├── data/
-│   ├── raw/
-│   ├── cleaned/
-│   │   └── applications/
-│   ├── replay/
-│   └── checkpoints/
-├── models/
-│   └── best_pipeline_model/
-├── sql/
-│   └── schema.sql
-├── src/
-│   └── credit_default/
-│       ├── __init__.py
-│       ├── config.py
-│       ├── schemas.py
-│       ├── cleaning.py
-│       ├── features.py
-│       ├── model_builder.py
-│       ├── evaluation.py
-│       ├── mysql_io.py
-│       ├── prediction.py
-│       └── streaming_io.py
-├── jobs/
-│   ├── batch_eda.py
-│   ├── train_model.py
-│   ├── streaming_app.py
-│   └── replay_producer.py
-├── dashboard/
-│   └── app.py
-├── scripts/
-│   ├── check_env.sh
-│   ├── build_pyfiles.sh
-│   ├── init_mysql.sh
-│   ├── run_batch.sh
-│   ├── run_train.sh
-│   ├── run_stream.sh
-│   └── run_producer.sh
-├── tests/
-├── reports/
-│   ├── figures/
-│   └── appendix/
-└── docs/
+├── AGENTS.md
+├── configs/                 # local.yaml、yarn.yaml 与配置说明
+├── src/credit_default/      # 公共业务与基础设施模块
+├── jobs/                    # spark-submit 任务入口
+├── scripts/                 # 环境、初始化、打包和运行脚本
+├── sql/schema.sql           # MySQL 建表脚本
+├── tests/                   # 单元测试、Shell 契约和真实集成测试
+├── dashboard/               # S7 只读实时图表
+├── data/                    # 原始、清洗、回放和 checkpoint 数据（不提交）
+├── models/                  # 模型产物（不提交）
+├── reports/                 # 运行摘要、EDA 图和阶段报告提纲
+└── docs/                    # 设计、计划、开发日志和数据说明
 ```
 
 目录职责：
 
 - `jobs/`：任务入口，只负责参数解析、SparkSession 创建和流程编排；
 - `src/credit_default/`：可复用业务和基础设施代码；
-- `scripts/`：运行、打包和环境初始化脚本；
-- `dashboard/`：实时可视化；
-- `tests/`：数据校验、特征一致性和关键转换测试；
-- `reports/`：EDA 图表和代码附录；
-- `docs/`：设计、说明和最终文档素材。
+- `scripts/`：运行、打包、MySQL 初始化和集群检查脚本；
+- `tests/`：数据校验、特征一致性、流式契约和关键转换测试；
+- `reports/`：运行摘要、EDA 图表和阶段报告提纲；
+- `docs/`：设计、计划、开发日志和数据说明。
+
+当前稳定主线为 S0—S6；仓库中的实际文件以 `git ls-files` 为准，通用设计不维护逐文件清单。
 
 ---
 
@@ -330,28 +298,7 @@ credit-default-prediction/
 - 对缺省参数进行校验；
 - 避免在业务代码中硬编码地址和密码。
 
-建议配置项：
-
-```text
-APP_ENV
-SPARK_MASTER
-SPARK_KAFKA_PACKAGE
-MYSQL_HOST
-MYSQL_PORT
-MYSQL_DATABASE
-MYSQL_USER
-MYSQL_PASSWORD
-KAFKA_BOOTSTRAP_SERVERS
-KAFKA_RAW_TOPIC
-KAFKA_PREDICTION_TOPIC
-RAW_DATA_PATH
-CLEAN_DATA_PATH
-REPLAY_DATA_PATH
-MODEL_PATH
-CHECKPOINT_ROOT
-STREAM_WINDOW_DURATION
-STREAM_WATERMARK_DELAY
-```
+当前配置覆盖 `app_env`、`spark.master`、`paths`、`split`、`mysql`、`model`、`kafka`、`replay`、`streaming` 和 `window` 等配置节，具体字段与环境变量见 `configs/README.md`。MySQL 密码只从 `.env` 或进程环境中的 `MYSQL_PASSWORD` 读取。
 
 ### 6.2 Schema 模块
 
@@ -384,13 +331,14 @@ NumberOfDependents
 流事件字段至少包括：
 
 ```text
+schema_version
 application_id
 event_time
-SeriousDlqin2yrs
-原始特征字段
+ingest_time
+10 个无标签原始特征字段
 ```
 
-`SeriousDlqin2yrs` 可以作为真实标签随事件携带，用于监控和后验评估，但不得进入模型特征。
+原始回放消息不包含 `SeriousDlqin2yrs`、`row_id`、`dataset_split`、`class_weight` 或 S3 派生特征；标签只保留在离线训练数据中。
 
 ### 6.3 清洗模块
 
@@ -616,12 +564,13 @@ Watermark：20 seconds
 
 **目录：** `dashboard/`
 
-第一优先级是保证数据库结果正确，第二优先级实现图表。
+第一优先级是保证数据库结果正确，第二优先级实现只读图表展示。
 
-可选实现：
+当前实现：
 
-- Flask + ECharts：页面每 2 秒请求后端，后端查询 MySQL；
-- Plotly Dash：使用 `dcc.Interval` 定时刷新。
+- Flask 服务端 JSON API + 本地 ECharts 页面，页面每 2 秒轮询 `/api/dashboard`；
+- Dashboard 只读查询 `stream_predictions` 与 `stream_window_metrics`，按当前 `model_version` 过滤，不启动 Spark/JVM、不写数据库；
+- 不依赖 CDN 或前端构建流程。
 
 建议展示：
 
@@ -641,9 +590,10 @@ Watermark：20 seconds
 
 ```json
 {
-  "application_id": "app-000001",
-  "event_time": "2026-12-12T10:15:30.000+08:00",
-  "SeriousDlqin2yrs": 0,
+  "schema_version": "s4-v1",
+  "application_id": "cs-test-1",
+  "event_time": "2026-12-13T10:00:00.000+08:00",
+  "ingest_time": "2026-12-13T10:00:01.123+08:00",
   "RevolvingUtilizationOfUnsecuredLines": 0.35,
   "age": 42,
   "NumberOfTime30-59DaysPastDueNotWorse": 0,
@@ -659,33 +609,38 @@ Watermark：20 seconds
 
 字段约定：
 
-- `application_id` 唯一；
-- `event_time` 为事件时间；
-- 真实标签不进入特征；
-- 字段缺失时使用 JSON null，不使用空字符串代替数值。
+- `schema_version` 固定为 `s4-v1`；
+- `application_id` 固定为 `cs-test-{row_id}`，循环回放时可重复；
+- `event_time` 是回放虚拟时钟生成的模拟事件时间，不是原始业务时间；
+- `ingest_time` 是发送前采集的真实系统时间；
+- 原始消息只包含 4 个元数据字段和 10 个无标签特征，不包含标签、行号、划分/权重列或 S3 派生特征；
+- 特征缺失时使用 JSON null，不使用空字符串代替数值。
 
 ### 7.2 Kafka 预测事件
 
 ```json
 {
-  "application_id": "app-000001",
-  "event_time": "2026-12-12T10:15:30.000+08:00",
+  "schema_version": "s4-v1",
+  "application_id": "cs-test-1",
+  "event_time": "2026-12-13T10:00:00.000+08:00",
+  "ingest_time": "2026-12-13T10:00:01.123+08:00",
+  "prediction_time": "2026-12-13T10:00:06.456+08:00",
   "probability_default": 0.213,
   "prediction": 0,
   "risk_band": "LOW",
-  "model_version": "lr-or-gbt-20261212"
+  "model_version": "s3-v1"
 }
 ```
 
-风险等级建议：
+风险等级固定为 `LOW/MEDIUM/HIGH`，并使用模型元数据中的 `decision_threshold`：
 
 ```text
 LOW   : probability_default < 0.20
-MEDIUM: 0.20 <= probability_default < 0.50
-HIGH  : probability_default >= 0.50
+MEDIUM: 0.20 <= probability_default < decision_threshold
+HIGH  : probability_default >= decision_threshold
 ```
 
-阈值必须与模型元数据和实际配置一致。
+预测 topic 消息严格包含 9 个字段，key 为 `application_id`；不携带标签、原始特征或内部辅助列。
 
 ### 7.3 模块接口
 
@@ -871,26 +826,20 @@ credit_default
 
 ```text
 scripts/init_mysql.sh
+scripts/bootstrap_jdbc.sh
+scripts/init_kafka_topics.sh
 ```
 
-职责：
-
-- 创建数据库；
-- 执行 `sql/schema.sql`；
-- 校验表和基础权限。
+职责：创建 MySQL 业务表、准备 JDBC 驱动，并幂等创建 Kafka topic；不删除或重建既有资源。
 
 ### 10.2 批处理
 
 ```text
-scripts/run_batch.sh
+scripts/run_s1_profile.sh
+scripts/run_batch_eda.sh
 ```
 
-职责：
-
-- 构建 Python 依赖包；
-- 使用 `spark-submit` 提交 `jobs/batch_eda.py`；
-- 指定 MySQL JDBC jar；
-- 输出 EDA 图表和清洗后数据。
+职责：生成 S1 数据画像；执行 S2 清洗、EDA、Parquet 与 MySQL 写入，并支持 local 与 YARN 配置。
 
 ### 10.3 模型训练
 
@@ -898,13 +847,7 @@ scripts/run_batch.sh
 scripts/run_train.sh
 ```
 
-职责：
-
-- 使用 `spark-submit` 提交 `jobs/train_model.py`；
-- 加载清洗后数据；
-- 训练和比较模型；
-- 保存最佳模型和元数据；
-- 写入模型评估结果。
+职责：使用 `spark-submit` 提交 `jobs/train_model.py`，加载清洗后数据，完成 LR/GBT 比较、模型保存与元数据验证，并写入模型评估结果。
 
 ### 10.4 实时流
 
@@ -912,47 +855,41 @@ scripts/run_train.sh
 scripts/run_stream.sh
 ```
 
-职责：
+职责：使用 `spark-submit` 提交 `jobs/streaming_app.py`，消费 raw topic、加载完整 `PipelineModel`、幂等写入 MySQL 并发布 prediction topic。
 
-- 使用 `spark-submit` 提交 `jobs/streaming_app.py`；
-- 引入 Kafka 和 MySQL 连接器；
-- 启动在线推理查询和窗口聚合查询；
-- 配置 checkpoint。
-
-### 10.5 模拟生产者
+### 10.5 窗口聚合
 
 ```text
-scripts/run_producer.sh
+scripts/run_window.sh
 ```
 
-职责：
+职责：使用 `spark-submit` 提交 `jobs/window_app.py`，消费 prediction topic，按 `event_time` 声明 Watermark、去重并写入已完成窗口结果。
 
-- 启动 `jobs/replay_producer.py`；
-- 支持修改速率和发送条数。
+### 10.6 模拟生产者
 
-### 10.6 图表
+```text
+scripts/run_replay_producer.sh
+scripts/run_kafka_smoke.sh
+```
+
+职责：运行独立 Kafka producer 回放无标签 `cs-test.csv`；通过最小 YARN smoke job 验证 Kafka connector 与 checkpoint 恢复。
+
+### 10.7 图表
 
 ```text
 scripts/run_dashboard.sh
+scripts/run_e2e_demo.sh
 ```
 
-职责：
+职责：启动只读 Flask Dashboard；在明确边界内编排本地 S5/S6 与受控回放，验证 Kafka → S5 → S6 → MySQL → Dashboard 链路；不自动清理既有 topic、checkpoint 或 MySQL 数据。
 
-- 启动 Flask/Dash 服务；
-- 定时查询 MySQL；
-- 展示实时预测和窗口统计。
-
-### 10.7 打包
+### 10.8 打包
 
 ```text
-scripts/build_pyfiles.sh
+scripts/package_src.sh
 ```
 
-职责：
-
-- 将 `src/credit_default` 打包为 zip；
-- 在 `spark-submit` 中使用 `--py-files`；
-- 兼容 YARN 执行环境。
+职责：将 `src/credit_default` 打包为 zip，在 `spark-submit` 中使用 `--py-files`，兼容 YARN 执行环境。
 
 ---
 
@@ -1010,7 +947,7 @@ scripts/build_pyfiles.sh
 | 实时链路 | Kafka 模拟流、Structured Streaming、Watermark、窗口聚合、在线推理、MySQL |
 | 总结 | 实现过程、问题、解决方案、结果和展望 |
 | 代码 | 模块化源码、运行脚本、配置、README、附录 |
-| 演示视频 | 连续录屏、本人姓名与录音、改参重跑、实时图表 |
+| 演示视频 | 连续录屏、改参重跑、实时图表 |
 | 排版与参考文献 | 文档模板、至少 3 篇文献、AI 使用声明 |
 | PPT 与数据集 | 10—12 页 PPT、原始数据和回放数据 |
 
@@ -1087,17 +1024,9 @@ scripts/build_pyfiles.sh
 
 ---
 
-## 16. 待确认事项
+## 16. 已确认环境基线
 
-1. 当前环境是否已有可用 Kafka；
-2. Spark 精确版本；
-3. Kafka 精确版本；
-4. MySQL 版本和连接方式；
-5. 原始数据集是否已经下载；
-6. YARN 是否允许任务访问 Kafka 和 MySQL 网络；
-7. 演示时是在本机浏览器访问 Dashboard，还是需要通过其他方式展示。
-
-在开始实现前，应先通过只读环境检查确认这些信息，再进入编码阶段。
+原设计阶段的 Kafka、Spark、MySQL、原始数据、YARN 网络和本地演示环境问题已在 S0—S3 通过实际检查确认。当前环境版本、配置入口和验证基线以 `docs/PROJECT_STATE.md`、`configs/README.md` 和对应阶段开发日志为准；本设计文档不重复维护易变的版本清单。
 
 ---
 
@@ -1110,6 +1039,7 @@ scripts/build_pyfiles.sh
 - 测试集可被逐条发送至 Kafka；
 - `streaming_app.py` 可加载模型并输出逐条预测；
 - Watermark 和窗口聚合可运行并写入 MySQL；
+- S0—S6 主链路（清洗、建模、回放、推理、窗口）可复现并通过阶段验收；
 - 实时图表可读取 MySQL 并展示；
 - README 和运行脚本可复现全流程；
 - 报告、PPT、视频和代码附录具备提交条件。
@@ -1118,49 +1048,15 @@ scripts/build_pyfiles.sh
 
 ## 18. 分阶段开发与文档治理
 
-### 18.1 核心规则
+### 18.1 文档治理原则
 
-1. 项目按 S0—S8 九个阶段推进；
-2. 一个阶段可以跨多个会话，但一个会话只推进一个阶段；
-3. 阶段未通过验收，不进入下一阶段；
-4. 新会话先读取 `docs/PROJECT_STATE.md`、当前阶段唯一开发日志和当前阶段计划；
-5. 每个阶段只维护一篇开发日志；
-6. 同一阶段跨会话或多次修改时，直接修订同一篇日志；
-7. 每次工作结束同步更新 `docs/dev-log/INDEX.md` 和 `docs/PROJECT_STATE.md`；
-8. 接口变化必须记录修改前、修改后、影响模块、兼容性处理和验证方式；
-9. 每次阶段验收必须保存命令输出或可检查证据；
-10. 开发日志中的 AI 辅助记录作为最终 AI 使用声明素材。
+- 协作规则以根目录 `AGENTS.md` 为准，文档导航以 `docs/README.md` 为准；
+- `docs/PROJECT_STATE.md` 是当前阶段、状态、验证基线、风险和下一步的唯一来源；
+- 阶段状态统一使用 `未开始 / 进行中 / 待验收 / 已完成 / 已阻塞`，状态变化时同步项目状态、日志索引、计划索引、日志头部和报告提纲头部；
+- 开发过程只写入阶段唯一开发日志；`reports/<stage>/` 只维护 `experiment-report-outline.md` 和程序生成的运行产物，不创建 evidence 目录、编号日志或截图目录；
+- 阶段验收后冻结日志，后续只追加带日期的更正；历史计划和路线图不承担实时状态维护。
 
-### 18.2 文档结构
-
-```text
-docs/
-├── README.md
-├── PROJECT_STATE.md
-├── dev-log/
-│   ├── README.md
-│   ├── INDEX.md
-│   ├── TEMPLATE.md
-│   └── YYYY-MM-DD-SX-stage.md
-├── learning/
-│   ├── README.md
-│   ├── questions/
-│   └── notes/
-└── superpowers/
-    ├── specs/
-    └── plans/
-```
-
-职责：
-
-- `PROJECT_STATE.md`：当前阶段、当前接口、阻塞项和下一步，是唯一当前状态来源；
-- `dev-log/`：每个阶段保存一篇连续开发日志，阶段内允许修订；
-- `learning/questions/`：只记录开发过程中真实出现的问题，不预生成题库；
-- `learning/notes/`：保存本人理解和复盘；
-- `superpowers/specs/`：保存经确认的总体设计；
-- `superpowers/plans/`：保存总路线图和当前阶段详细计划。
-
-### 18.3 阶段划分
+### 18.2 阶段划分
 
 | 阶段 | 主题 | 核心产物 |
 |---|---|---|
@@ -1171,36 +1067,23 @@ docs/
 | S4 | 模拟流与 Kafka | 回放数据、Kafka topic、生产者 |
 | S5 | 在线推理 | 模型加载、流预测、MySQL 逐条结果 |
 | S6 | Watermark 与窗口 | 状态流、窗口聚合、窗口结果表 |
-| S7 | 图表与端到端 | Dashboard、联调、重启与改参验证 |
-| S8 | 交付材料 | 文档、PPT、视频、代码附录、提交包 |
+| S7 | 图表与端到端 | 只读 Dashboard、端到端联调、重启与改参验证 |
 
-### 18.4 阶段门禁
+S7 当前为“待验收”，用户验收后再冻结阶段日志；后续阶段如需调整，由用户确认新范围和验收标准后更新计划、项目状态与日志。
+
+### 18.3 阶段门禁
 
 每个阶段结束前必须满足：
 
 - 阶段范围内任务已完成；
-- 验收命令已实际运行；
-- 关键输出已写入开发日志；
-- 接口变化已记录；
-- 未解决问题已明确；
-- `PROJECT_STATE.md` 已更新；
-- 用户已确认阶段结果。
+- 定向验证、必要的真实集成和最终完整测试已实际运行；
+- 关键命令、退出状态、计数、失败修复和结论已写入开发日志；
+- 接口变化已按六字段记录；
+- 未解决问题和边界已明确；
+- `PROJECT_STATE.md`、日志索引和计划索引已同步；
+- 用户已明确确认阶段结果。
 
-### 18.5 学习机制
-
-不提前生成问题清单。开发过程中出现真实选择、异常、失败或验证问题时，每次只提出一个最关键的问题。阶段结束后，应能够用自己的话解释：
-
-- 本阶段解决什么问题；
-- 输入和输出是什么；
-- 为什么采用当前设计；
-- 如何验证结果；
-- 如果数据规模扩大或发生故障，系统会受到什么影响。
-
-### 18.6 项目级协作约定
-
-根目录 `AGENTS.md` 保存后续会话必须遵守的开发协作规则，确保不同会话能够按照同一流程恢复上下文、限制阶段范围并更新日志。
-
-### 18.7 本地集群启动与运行基线
+### 18.4 本地集群启动与运行基线
 
 S0 增加 `scripts/cluster.sh`，作为本机单节点环境的统一运维入口：
 
@@ -1213,4 +1096,3 @@ S0 增加 `scripts/cluster.sh`，作为本机单节点环境的统一运维入�
 - MySQL 未运行时，`start/stop` 在交互终端请求本机 sudo 认证；
 - 脚本不创建 Kafka topic 或 MySQL 业务库，资源初始化留给后续阶段；
 - 健康检查失败时必须输出组件名、日志路径和可执行的恢复线索。
-

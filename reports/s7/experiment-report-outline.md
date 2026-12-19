@@ -1,14 +1,16 @@
 # S7 图表与端到端联调实验报告提纲
 
-> 状态：待验收（开发期提纲；正式报告待用户验收并固定最终提交后撰写）
+> 阶段状态：待验收（实现与验证完成，等待用户明确验收）
+> 正式报告：待验收后撰写
+> 实现提交：`04e5756`（当前本地提交）
 > 编写日期：2026-12-16
-> 说明：按 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md` 维护；开发中只记录可核实事实，不创建 `reports/s7/evidence/`、编号日志或截图目录。
+> 说明：开发中只记录可核实事实；不创建 `reports/s7/evidence/`、编号日志或截图目录。
 
 ## 1. 实验目标与范围
 
 - 目标：提供轻量、可离线运行的实时 Dashboard，只读展示 MySQL 中当前模型的在线预测与窗口统计，并验证真实 Kafka → S5 → prediction topic → S6 → MySQL → Flask Dashboard 完整链路。
 - 范围内：`DashboardConfig`、只读 PyMySQL 查询层、Flask 路由与脱敏错误、本地 ECharts 页面与轮询、Dashboard 启动脚本、受控端到端演示脚本、README、真实集成、Flask 重启和改参重跑验证。
-- 范围外：修改 S5 推理逻辑、S6 Watermark/窗口语义、Kafka 契约或 MySQL 表结构；Dashboard 写入 MySQL、启动 Spark/JVM、读取 staging 表；FastAPI、MLflow、Airflow、Docker、监控平台、登录权限、Node 构建链和 S8 交付材料。
+- 范围外：修改 S5 推理逻辑、S6 Watermark/窗口语义、Kafka 契约或 MySQL 表结构；Dashboard 写入 MySQL、启动 Spark/JVM、读取 staging 表；FastAPI、MLflow、Airflow、Docker、监控平台、登录权限、Node 构建链和课程交付材料。
 - 关键边界：所有查询按 `config.model.model_version` 过滤；演示和集成测试只管理自建资源，不删除或重置既有 topic、checkpoint 与 MySQL 数据；不采集或保留项目截图。
 
 ## 2. 实验环境与基线

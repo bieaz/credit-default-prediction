@@ -10,9 +10,10 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-credit-default-spark-framework-design.md`
 
-**关联契约:** `docs/data/credit-default-data.md` §8、`docs/learning/report.md` D-003、D-004
+**关联契约:** `docs/data/credit-default-data.md` §8；S4 计划中的 D-003、D-004 口径。
 
-**执行前置条件：** S3 当前为“待验收”。只有用户明确验收 S3 后，才开始执行本计划；编写本计划不改变当前阶段、S3 状态或 S3 开发日志，也不创建 S4 开发日志。
+**执行状态：** 已完成（2026-12-15 用户验收；实现提交 `4c93edf`）。S3 已于 2026-12-15 验收完成。
+**文档状态：** 已冻结（2026-12-19 统一归档；历史执行计划）。
 
 ## Global Constraints
 
@@ -796,9 +797,9 @@ Expected: pytest 全部通过（默认集成测试按环境跳过）；Shell 契
 
 - [x] **Step 2: 只创建 S4 报告提纲**
 
-按 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md` 创建 `reports/s4/experiment-report-outline.md`，包含：实验目标与范围、环境版本、Kafka connector YARN 验证（引用 D-003）、模拟事件时间设计（引用 D-004）、消息契约与标签隔离、回放参数、topic/offset 事实、吞吐与延迟结果、失败与修复、边界限制、AI 使用声明和待验收后正式报告计划。不得创建任何 evidence 文件或截图目录。
+按 `原实验报告写作规范（文件已删除）` 创建 `reports/s4/experiment-report-outline.md`，包含：实验目标与范围、环境版本、Kafka connector YARN 验证（引用 D-003）、模拟事件时间设计（引用 D-004）、消息契约与标签隔离、回放参数、topic/offset 事实、吞吐与延迟结果、失败与修复、边界限制、AI 使用声明和待验收后正式报告计划。不得创建任何 evidence 文件或截图目录。
 
-若实现改变了 `docs/learning/report.md` 中 D-003/D-004 的既有口径，必须在同一次修改中明确更新对应决策记录、理由和验证证据；无变化则不改写历史决策。
+若实现改变了 `历史工程决策记录（文件已删除）` 中 D-003/D-004 的既有口径，必须在同一次修改中明确更新对应决策记录、理由和验证证据；无变化则不改写历史决策。
 
 - [x] **Step 3: 更新索引与项目状态，停在待验收**
 
@@ -834,7 +835,7 @@ Expected: 所有实际运行的测试与脚本通过；真实 Kafka 集成测试
 
 ## 验收标准
 
-- [x] 只有用户明确验收 S3 后才开始 S4；本计划未改变 S3 状态，S4 完成前不启动 S5—S8。
+- [x] 只有用户明确验收 S3 后才开始 S4；本计划未改变 S3 状态，S4 完成前不启动 S5 及后续阶段。
 - [x] Task 1 先于业务回放代码完成，并在真实 YARN 上通过 `spark-submit --master yarn` 验证固定 connector 坐标；记录实际 YARN Application ID，checkpoint 重启后 3→3→5 只消费新增 offset。
 - [x] `KafkaConfig`、`ReplayConfig`、`AppConfig.kafka/replay` 已实现；旧 YAML 兼容，非法 bootstrap/topic/time/rate/probability/delay/seed/partition/replication 抛 `ValueError`。
 - [x] 原始/预测消息契约在 `schemas.py` 中固定，版本、字段顺序、类型和 `KAFKA_TIMESTAMP_FORMAT` 有测试；原始消息严格不含 `row_id`、标签、划分/权重或 S3 派生特征。
@@ -847,4 +848,4 @@ Expected: 所有实际运行的测试与脚本通过；真实 Kafka 集成测试
 - [x] 未创建 `reports/s4/evidence/`、编号日志或截图目录；未提交 `.env`、原始数据、JAR、模型、checkpoint、summary 或日志。
 - [x] S4 唯一开发日志、报告提纲、`docs/dev-log/INDEX.md` 与 `docs/PROJECT_STATE.md` 已更新；阶段状态停在“待验收”，未经当次明确授权未执行 `git commit`。
 
-> 执行记录：S4 技术实现与最终验证完成，阶段保持“待验收”；拟提交内容、建议提交信息和验证结果在当前会话汇报后等待用户明确授权，未执行 `git commit`，S5 尚未开始。
+> 验收记录：S4 已于 2026-12-15 经用户验收完成；实现提交为 `4c93edf`。正式实验报告待撰写。

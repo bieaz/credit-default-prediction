@@ -1,19 +1,21 @@
 # S5 在线推理实验报告提纲
 
-> 状态：已完成阶段验收（开发期提纲；正式报告待固定最终提交后撰写）  
-> 编写日期：2026-12-15  
-> 说明：按 `docs/reporting/EXPERIMENT_REPORT_GUIDE.md` 维护；开发中只记录可核实事实，正式报告在用户验收 S5 并固定最终提交后完成。不创建 `reports/s5/evidence/`、编号日志或截图目录。
+> 阶段状态：已完成（2026-12-16 用户验收；实现提交 `51585d3`）
+> 文档状态：已冻结（2026-12-19 统一归档；正式报告另写）
+> 正式报告：待撰写
+> 编写日期：2026-12-15
+> 说明：开发中只记录可核实事实，正式报告待基于固定实现提交与开发日志撰写。不创建 `reports/s5/evidence/`、编号日志或截图目录。
 
 ## 1. 实验目标与范围
 
 - 目标：使用 Spark Structured Streaming 消费 Kafka 原始 `s4-v1` 事件，加载 S3 保存的完整 `PipelineModel` 执行不重训在线推理，将预测幂等写入 MySQL，并发布 prediction topic；验证批量/流式一致性与 checkpoint 恢复。
 - 范围内：流式配置、模型与元数据加载、消息解析校验、概率阈值与风险等级、MySQL 预测表与幂等合并、prediction topic 发布、CLI/脚本入口、checkpoint 恢复和真实集成验证。
-- 范围外：Watermark 与窗口聚合（S6）、图表/Dashboard（S7）、FastAPI、MLflow、Airflow、Docker 或其他增强。
+- 范围外：Watermark 与窗口聚合（S6）、Dashboard/可视化、FastAPI、MLflow、Airflow、Docker 或其他增强。
 - 数据边界：输入为无标签 `s4-v1` 事件；占位标签与内部 `row_id` 不进入特征、MySQL 或 prediction topic。
 
 ## 2. 实验环境与基线
 
-- 工作区：`/home/bieaz/credit-default-prediction`；分支 `main`；当前基线 `HEAD=4c93edf`（`S4 模拟流与 Kafka`）；无 remote；S5 改动尚未提交，最终提交待用户验收后固定。
+- 工作区：`/home/bieaz/credit-default-prediction`；分支 `main`；开发基线 `HEAD=4c93edf`（`S4 模拟流与 Kafka`）；实现提交 `51585d3`。
 - 运行环境（沿用并已核实基线）：Python 3.11.18、PySpark 3.5.1、OpenJDK 11.0.31、Hadoop/YARN 3.4.3、Kafka 3.2.1、MySQL 8.x、MySQL Connector/J 8.4.0、pytest 8.3.5。
 - 模型产物：`models/best_pipeline_model`，`model_version=s3-v1`，`decision_threshold=0.67`，输入特征列数与 S3 元数据一致。
 - 集群基线：`bash scripts/cluster.sh status` → 退出码 `0`，HDFS、YARN、ZooKeeper、Kafka、MySQL 五项均 `[OK]`。
@@ -38,7 +40,7 @@
 - 真实集成（opt-in）：真实 Kafka + MySQL 主链路、重复回放幂等、同一 checkpoint 重启、换 checkpoint 重放幂等、批流一致。
 - 一次完整 pytest、一次真实集成、一次 YARN 单次运行；记录实际命令、退出码、计数和可变标识。
 
-## 5. 开发期已核实结果（待验收）
+## 5. 开发期已核实结果
 
 - Task 1 定向测试（`tests/test_config.py tests/test_prediction.py`）：RED 退出码 `2`（缺少新模块/配置），首次实现后 `2 failed, 151 passed`，修复后 `153 passed`、退出码 `0`。
 - Task 2 定向测试（`tests/test_mysql_io.py`）：RED `7 failed, 10 passed`；实现后 `17 passed`、退出码 `0`。`tests/test_mysql_scripts.sh` 实现前退出码 `1`，实现后输出 `[PASS]`、退出码 `0`。
@@ -64,5 +66,5 @@
 ## 7. AI 使用声明与验收
 
 - AI 使用：阅读规范、按计划以 TDD 编写测试/代码、执行定向/完整/真实集成与 YARN 验证、修复失败、维护开发日志和本提纲。
-- 人工验证：用户已于 2026-12-16 明确验收 S5；正式报告仍需在固定最终提交后按约定撰写。
-- 验收后：固定最终提交，按最终配置复验并据实撰写正式实验报告；当前未获授权，不执行 `git commit`。
+- 人工验证：用户已于 2026-12-16 明确验收 S5；实现提交已固定为 `51585d3`。
+- 后续动作：正式实验报告待按最终配置复验后据实撰写。
